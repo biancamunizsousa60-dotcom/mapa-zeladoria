@@ -1,0 +1,207 @@
+import requests
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.models import User
+from django.contrib import messages
+from django.conf import settings
+from django.db.models import Q
+from .models import Ocorrencia, NotificacaoAlerta, Comentario
+from .forms import OcorrenciaForm, OcorrenciaEditForm
+
+
+def publicar_nas_redes_sociais(ocorrencia, request):
+    token = settings.META_ACCESS_TOKEN
+    fb_page_id = settings.FACEBOOK_PAGE_ID
+    ig_user_id = settings.INSTAGRAM_BUSINESS_ID
+
+    if not token:
+        return False
+
+    imagem_url = request.build_absolute_uri(ocorrencia.foto.url)
+    legenda = (
+        f"🚨 ALERTA DE {ocorrencia.get_categoria_display().upper()} 🚨\n\n"
+        f"📌 {ocorrencia.titulo}\n"
+        f"⚠️ Urgência: {ocorrencia.get_urgencia_display()}\n"
+        f"📍 Local: {ocorrencia.endereco_referencia}\n"
+        f"📝 {ocorrencia.descricao}\n\n"
+        f"Publicado por: @{ocorrencia.autor.username}\n"
+        f"#ZeladoriaUrbana #ResgateAnimal #MapaColaborativo"
+    )
+
+    try:
+        if fb_page_id:
+            fb_url = f"https://graph.facebook.com/v19.0/{fb_page_id}/photos"
+            requests.post(fb_url, data={
+                'url': imagem_url,
+                'caption': legenda,
+                'access_token': token
+            }, timeout=10)
+
+        if ig_user_id and imagem_url.startswith('https://'):
+            ig_media_url = f"https://graph.facebook.com/v19.0/{ig_user_id}/media"
+            res_container = requests.post(ig_media_url, data={
+                'image_url': imagem_url,
+                'caption': legenda,
+                'access_token': token
+            }, timeout=10).json()
+
+            creation_id = res_container.get('id')
+            if creation_id:
+                ig_publish_url = f"https://graph.facebook.com/v19.0/{ig_user_id}/media_publish"
+                requests.post(ig_publish_url, data={
+                    'creation_id': creation_id,
+                    'access_token': token
+                }, timeout=10)
+
+        ocorrencia.publicado_redes = True
+        ocorrencia.save()
+        return True
+    except Exception as e:
+        print(f"Erro ao integrar com Meta API: {e}")
+        return False
+
+
+def home(request):
+    ocorrencias = Ocorrencia.objects.all()
+    usuarios = User.objects.exclude(id=request.user.id) if request.user.is_authenticated else User.objects.all()
+    
+    status_filtro = request.GET.get('status')
+    if status_filtro in ['PENDENTE', 'RESOLVIDO']:
+        ocorrencias = ocorrencias.filter(status=status_filtro)
+
+    alertas_nao_lidos = []
+    if request.user.is_authenticated:
+        alertas_nao_lidos = NotificacaoAlerta.objects.filter(destinatario=request.user, lida=False)
+
+    context = {
+        'ocorrencias': ocorrencias,
+        'usuarios': usuarios,
+        'alertas_nao_lidos': alertas_nao_lidos,
+    }
+    return render(request, 'ocorrencias/home.html', context)
+
+
+def detalhe_ocorrencia(request, pk):
+    ocorrencia = get_object_or_404(Ocorrencia, pk=pk)
+    usuarios = User.objects.exclude(id=request.user.id) if request.user.is_authenticated else User.objects.all()
+
+    if request.method == 'POST':
+        if not request.user.is_authenticated:
+            messages.error(request, 'Faça login para comentar nesta ocorrência.')
+            return redirect('account_login')
+        
+        texto = request.POST.get('texto', '').strip()
+        if texto:
+            Comentario.objects.create(
+                ocorrencia=ocorrencia,
+                autor=request.user,
+                texto=texto
+            )
+            messages.success(request, 'Comentário adicionado!')
+            return redirect('detalhe_ocorrencia', pk=ocorrencia.pk)
+
+    return render(request, 'ocorrencias/detalhe.html', {
+        'ocorrencia': ocorrencia,
+        'usuarios': usuarios,
+    })
+
+
+@login_required
+def criar_ocorrencia(request):
+    if request.method == 'POST':
+        form = OcorrenciaForm(request.POST, request.FILES)
+        if form.is_valid():
+            ocorrencia = form.save(commit=False)
+            ocorrencia.autor = request.user
+            ocorrencia.save()
+            
+            enviado = publicar_nas_redes_sociais(ocorrencia, request)
+            if enviado:
+                messages.success(request, 'Ocorrência registrada e publicada automaticamente no Instagram e Facebook!')
+            else:
+                messages.success(request, 'Ocorrência registrada no mapa!')
+            
+            return redirect('home')
+    else:
+        form = OcorrenciaForm()
+    return render(request, 'ocorrencias/criar.html', {'form': form})
+
+
+@login_required
+def editar_ocorrencia(request, pk):
+    ocorrencia = get_object_or_404(Ocorrencia, pk=pk)
+    
+    if request.user != ocorrencia.autor and request.user not in ocorrencia.co_responsaveis.all():
+        messages.error(request, 'Você não tem permissão para editar esta publicação.')
+        return redirect('home')
+
+    if request.method == 'POST':
+        form = OcorrenciaEditForm(request.POST, request.FILES, instance=ocorrencia)
+        if form.is_valid():
+            obj = form.save(commit=False)
+            
+            # Apaga foto 2 ou 3 caso o usuário tenha marcado a opção de remover
+            if request.POST.get('remover_foto2') == 'on':
+                obj.foto2.delete(save=False)
+                obj.foto2 = None
+            if request.POST.get('remover_foto3') == 'on':
+                obj.foto3.delete(save=False)
+                obj.foto3 = None
+                
+            obj.save()
+            messages.success(request, 'Situação da publicação atualizada com sucesso!')
+            return redirect('detalhe_ocorrencia', pk=ocorrencia.pk)
+    else:
+        form = OcorrenciaEditForm(instance=ocorrencia)
+
+    return render(request, 'ocorrencias/editar.html', {'form': form, 'ocorrencia': ocorrencia})
+
+
+@login_required
+def assumir_corresponsabilidade(request, pk):
+    ocorrencia = get_object_or_404(Ocorrencia, pk=pk)
+    if request.user == ocorrencia.autor:
+        messages.info(request, 'Você já é o autor principal desta publicação.')
+    elif request.user in ocorrencia.co_responsaveis.all():
+        ocorrencia.co_responsaveis.remove(request.user)
+        messages.info(request, 'Você deixou de ser co-responsável por este alerta.')
+    else:
+        ocorrencia.co_responsaveis.add(request.user)
+        messages.success(request, 'Você agora é co-responsável por ajudar a resolver este alerta!')
+    
+    next_url = request.META.get('HTTP_REFERER')
+    return redirect(next_url or 'home')
+
+
+@login_required
+def enviar_alerta_usuario(request, pk):
+    if request.method == 'POST':
+        ocorrencia = get_object_or_404(Ocorrencia, pk=pk)
+        destinatario_id = request.POST.get('destinatario_id')
+        mensagem = request.POST.get('mensagem', 'Precisamos da sua ajuda neste ponto!')
+        
+        destinatario = get_object_or_404(User, id=destinatario_id)
+        NotificacaoAlerta.objects.create(
+            ocorrencia=ocorrencia,
+            remetente=request.user,
+            destinatario=destinatario,
+            mensagem=mensagem
+        )
+        messages.success(request, f'Alerta enviado com sucesso para @{destinatario.username}!')
+    next_url = request.META.get('HTTP_REFERER')
+    return redirect(next_url or 'home')
+
+
+def perfil_usuario(request, username):
+    usuario_perfil = get_object_or_404(User, username=username)
+    publicacoes = Ocorrencia.objects.filter(
+        Q(autor=usuario_perfil) | Q(co_responsaveis=usuario_perfil)
+    ).distinct()
+    
+    if request.user == usuario_perfil:
+        NotificacaoAlerta.objects.filter(destinatario=request.user, lida=False).update(lida=True)
+
+    return render(request, 'ocorrencias/perfil.html', {
+        'usuario_perfil': usuario_perfil,
+        'publicacoes': publicacoes
+    })

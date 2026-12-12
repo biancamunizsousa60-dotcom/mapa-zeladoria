@@ -1,0 +1,218 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<!-- Notificações recebidas pelo usuário logado -->
+{% if alertas_nao_lidos %}
+<div class="alert alert-warning border-warning shadow-sm mb-4">
+    <h6 class="fw-bold"><i class="bi bi-bell-fill"></i> Você tem {{ alertas_nao_lidos.count }} alerta(s) pendente(s):</h6>
+    <ul class="mb-0 small">
+        {% for alerta in alertas_nao_lidos %}
+            <li>
+                <strong>@{{ alerta.remetente.username }}</strong> sobre 
+                <a href="{% url 'detalhe_ocorrencia' alerta.ocorrencia.id %}" class="fw-bold">{{ alerta.ocorrencia.titulo }}</a>: "{{ alerta.mensagem }}"
+            </li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+
+<!-- Mapa Interativo Geral -->
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2 py-3">
+        <h5 class="mb-0 fw-bold"><i class="bi bi-map text-primary"></i> Mapa Interativo do Município</h5>
+        <div class="btn-group btn-group-sm">
+            <a href="{% url 'home' %}" class="btn btn-outline-secondary">Todos</a>
+            <a href="?status=PENDENTE" class="btn btn-outline-danger">Não Resolvidos (Vermelho)</a>
+            <a href="?status=RESOLVIDO" class="btn btn-outline-success">Resolvidos (Verde)</a>
+        </div>
+    </div>
+    <div class="card-body p-2">
+        <div id="mapa-principal"></div>
+    </div>
+</div>
+
+<!-- Feed de Publicações -->
+<div class="row g-4">
+    {% for item in ocorrencias %}
+    <div class="col-md-6 col-lg-4">
+        <div class="card h-100 {% if item.status == 'RESOLVIDO' %}moldura-resolvido{% else %}moldura-pendente{% endif %}">
+            <!-- Foto da Situação clicável -->
+            <a href="{% url 'detalhe_ocorrencia' item.id %}">
+                <img src="{{ item.foto.url }}" class="card-img-top" alt="{{ item.titulo }}">
+            </a>
+            
+            <div class="card-body d-flex flex-column">
+                <!-- Badges de Status e Urgência -->
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    {% if item.status == 'RESOLVIDO' %}
+                        <span class="badge bg-success">RESOLVIDO</span>
+                    {% else %}
+                        <span class="badge bg-danger">NÃO RESOLVIDO</span>
+                    {% endif %}
+                    <span class="badge bg-dark">Urgência: {{ item.get_urgencia_display }}</span>
+                </div>
+
+                <!-- Título clicável e Data -->
+                <h5 class="card-title fw-bold mb-1">
+                    <a href="{% url 'detalhe_ocorrencia' item.id %}" class="text-dark text-decoration-none">
+                        {{ item.titulo }}
+                    </a>
+                </h5>
+                <small class="text-muted mb-2">
+                    <i class="bi bi-calendar3"></i> {{ item.criado_em|date:"d/m/Y H:i" }} • {{ item.get_categoria_display }}
+                </small>
+
+                <!-- Localização -->
+                <p class="small text-secondary mb-2">
+                    <i class="bi bi-geo-alt-fill text-danger"></i> <strong>Local:</strong> {{ item.endereco_referencia }}
+                </p>
+
+                <!-- Descrição -->
+                <p class="card-text small flex-grow-1">{{ item.descricao|truncatewords:25 }}</p>
+
+                <hr class="my-2">
+
+                <!-- Autor e Co-responsáveis -->
+                <div class="small mb-3">
+                    <div>
+                        <strong>Postado por:</strong> 
+                        <a href="{% url 'perfil_usuario' item.autor.username %}" class="text-decoration-none fw-bold">
+                            @{{ item.autor.username }}
+                        </a>
+                    </div>
+                    <div>
+                        <strong>Co-responsáveis:</strong>
+                        {% if item.co_responsaveis.all %}
+                            {% for resp in item.co_responsaveis.all %}
+                                <a href="{% url 'perfil_usuario' resp.username %}" class="badge bg-info text-dark text-decoration-none">
+                                    @{{ resp.username }}
+                                </a>
+                            {% endfor %}
+                        {% else %}
+                            <span class="text-muted">Ninguém ainda</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Botões de Ação -->
+                <div class="d-grid gap-2">
+                    <a href="{% url 'detalhe_ocorrencia' item.id %}" class="btn btn-dark btn-sm fw-bold">
+                        <i class="bi bi-eye"></i> Ver Detalhes, Mapa e Comentários ({{ item.comentarios.count }})
+                    </a>
+
+                    {% if user.is_authenticated %}
+                        <a href="{% url 'assumir_corresponsabilidade' item.id %}" class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-hand-thumbs-up"></i> 
+                            {% if user in item.co_responsaveis.all %}
+                                Deixar de ser responsável
+                            {% else %}
+                                Também quero ajudar / Ser responsável
+                            {% endif %}
+                        </a>
+
+                        <button type="button" class="btn btn-warning btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalAlertar{{ item.id }}">
+                            <i class="bi bi-megaphone-fill"></i> Alertar outro usuário
+                        </button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para procurar e alertar usuários cadastrados -->
+    {% if user.is_authenticated %}
+    <div class="modal fade" id="modalAlertar{{ item.id }}" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form method="post" action="{% url 'enviar_alerta_usuario' item.id %}">
+                    {% csrf_token %}
+                    <div class="modal-header">
+                        <h5 class="modal-title">Alertar usuário para ajudar</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="small text-muted">Selecione um protetor, voluntário ou morador cadastrado para notificar sobre: <strong>{{ item.titulo }}</strong></p>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Usuário cadastrado:</label>
+                            <select name="destinatario_id" class="form-select" required>
+                                <option value="">-- Escolha um usuário --</option>
+                                {% for u in usuarios %}
+                                    <option value="{{ u.id }}">@{{ u.username }} {% if u.first_name %}({{ u.first_name }}){% endif %}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Mensagem de solicitação:</label>
+                            <input type="text" name="mensagem" class="form-control" value="Olá! Você pode ajudar a resolver esta ocorrência?" required>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-warning fw-bold">Enviar Alerta</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    {% empty %}
+        <div class="col-12 text-center py-5 bg-white rounded shadow-sm">
+            <h5 class="text-muted mb-3">Nenhuma ocorrência registrada ainda.</h5>
+            {% if user.is_authenticated %}
+                <a href="{% url 'criar_ocorrencia' %}" class="btn btn-success fw-bold">
+                    <i class="bi bi-plus-circle"></i> Registrar a primeira ocorrência
+                </a>
+            {% endif %}
+        </div>
+    {% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        var ruas = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+            maxNativeZoom: 17,
+            maxZoom: 20,
+            attribution: 'Tiles &copy; Esri'
+        });
+
+        var satelite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            maxNativeZoom: 17,
+            maxZoom: 20,
+            attribution: 'Tiles &copy; Esri'
+        });
+
+        var map = L.map('mapa-principal', {
+            center: [-3.5622, -41.0919],
+            zoom: 13,
+            layers: [ruas]
+        });
+
+        L.control.layers({
+            "Mapa de Ruas": ruas,
+            "Visão Satélite": satelite
+        }).addTo(map);
+
+        setTimeout(function() {
+            map.invalidateSize();
+        }, 300);
+
+        {% for item in ocorrencias %}
+            var corMarcador = "{% if item.status == 'RESOLVIDO' %}green{% else %}red{% endif %}";
+            var markerHtml = `<div style="background-color:${corMarcador}; width:18px; height:18px; border-radius:50%; border:2px solid white; box-shadow: 0 0 5px #000;"></div>`;
+            var customIcon = L.divIcon({ html: markerHtml, className: '' });
+
+            L.marker([{{ item.latitude|stringformat:"f" }}, {{ item.longitude|stringformat:"f" }}], {icon: customIcon})
+                .addTo(map)
+                .bindPopup(`
+                    <strong>{{ item.titulo|escapejs }}</strong><br>
+                    Status: <b>{{ item.get_status_display }}</b><br>
+                    Local: {{ item.endereco_referencia|escapejs }}<br>
+                    <img src="{{ item.foto.url }}" style="width:140px; height:90px; object-fit:cover; margin-top:5px; border-radius:4px;"><br>
+                    <a href="{% url 'detalhe_ocorrencia' item.id %}" class="btn btn-dark btn-sm text-white mt-2 w-100">Abrir Detalhes</a>
+                `);
+        {% endfor %}
+    });
+</script>
+{% endblock %}

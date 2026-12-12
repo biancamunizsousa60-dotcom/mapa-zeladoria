@@ -1,0 +1,253 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="mb-3">
+    <a href="{% url 'home' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left"></i> Voltar ao Mapa Geral
+    </a>
+</div>
+
+<div class="row g-4">
+    <!-- Coluna da Esquerda: Galeria de Fotos e Informações -->
+    <div class="col-lg-7">
+        <div class="card shadow-sm {% if ocorrencia.status == 'RESOLVIDO' %}moldura-resolvido{% else %}moldura-pendente{% endif %}">
+            
+            <!-- Carrossel se houver mais de 1 foto, ou imagem única -->
+            {% if ocorrencia.fotos_lista|length > 1 %}
+                <div id="carrosselFotos" class="carousel slide" data-bs-ride="carousel">
+                    <div class="carousel-inner">
+                        {% for foto_url in ocorrencia.fotos_lista %}
+                            <div class="carousel-item {% if forloop.first %}active{% endif %}">
+                                <img src="{{ foto_url }}" class="d-block w-100 rounded-top" style="max-height: 450px; object-fit: cover;" alt="{{ ocorrencia.titulo }}">
+                            </div>
+                        {% endfor %}
+                    </div>
+                    <button class="carousel-control-prev" type="button" data-bs-target="#carrosselFotos" data-bs-slide="prev">
+                        <span class="carousel-control-prev-icon bg-dark rounded-circle p-3" aria-hidden="true"></span>
+                        <span class="visually-hidden">Anterior</span>
+                    </button>
+                    <button class="carousel-control-next" type="button" data-bs-target="#carrosselFotos" data-bs-slide="next">
+                        <span class="carousel-control-next-icon bg-dark rounded-circle p-3" aria-hidden="true"></span>
+                        <span class="visually-hidden">Próxima</span>
+                    </button>
+                </div>
+            {% else %}
+                <img src="{{ ocorrencia.foto.url }}" class="img-fluid rounded-top" style="max-height: 450px; width: 100%; object-fit: cover;" alt="{{ ocorrencia.titulo }}">
+            {% endif %}
+            
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                    <div>
+                        {% if ocorrencia.status == 'RESOLVIDO' %}
+                            <span class="badge bg-success fs-6">RESOLVIDO</span>
+                        {% else %}
+                            <span class="badge bg-danger fs-6">NÃO RESOLVIDO</span>
+                        {% endif %}
+                        <span class="badge bg-dark fs-6">Urgência: {{ ocorrencia.get_urgencia_display }}</span>
+                        <span class="badge bg-secondary fs-6">{{ ocorrencia.fotos_lista|length }} foto(s)</span>
+                    </div>
+                    <span class="text-muted small">
+                        <i class="bi bi-calendar3"></i> {{ ocorrencia.criado_em|date:"d/m/Y H:i" }}
+                    </span>
+                </div>
+
+                <h3 class="fw-bold mb-2">{{ ocorrencia.titulo }}</h3>
+                <p class="badge bg-secondary mb-3">{{ ocorrencia.get_categoria_display }}</p>
+
+                <p class="fs-6 text-secondary mb-3">
+                    <i class="bi bi-geo-alt-fill text-danger"></i> <strong>Local:</strong> {{ ocorrencia.endereco_referencia }}
+                </p>
+
+                <div class="p-3 bg-light rounded border mb-3">
+                    <h6 class="fw-bold mb-1">Descrição da situação:</h6>
+                    <p class="mb-0">{{ ocorrencia.descricao }}</p>
+                </div>
+
+                <!-- Autor e Co-responsáveis -->
+                <div class="mb-3">
+                    <p class="mb-1">
+                        <strong>Postado por:</strong> 
+                        <a href="{% url 'perfil_usuario' ocorrencia.autor.username %}" class="fw-bold text-decoration-none">
+                            @{{ ocorrencia.autor.username }}
+                        </a>
+                    </p>
+                    <p class="mb-0">
+                        <strong>Co-responsáveis:</strong>
+                        {% if ocorrencia.co_responsaveis.all %}
+                            {% for resp in ocorrencia.co_responsaveis.all %}
+                                <a href="{% url 'perfil_usuario' resp.username %}" class="badge bg-info text-dark text-decoration-none">
+                                    @{{ resp.username }}
+                                </a>
+                            {% endfor %}
+                        {% else %}
+                            <span class="text-muted">Ninguém ainda</span>
+                        {% endif %}
+                    </p>
+                </div>
+
+                <!-- Botões de Ação -->
+                {% if user.is_authenticated %}
+                <div class="d-flex flex-wrap gap-2 pt-2 border-top">
+                    <a href="{% url 'assumir_corresponsabilidade' ocorrencia.id %}" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-hand-thumbs-up"></i> 
+                        {% if user in ocorrencia.co_responsaveis.all %}
+                            Deixar de ser responsável
+                        {% else %}
+                            Também quero ajudar / Ser responsável
+                        {% endif %}
+                    </a>
+
+                    <button type="button" class="btn btn-warning btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalAlertarDetalhe">
+                        <i class="bi bi-megaphone-fill"></i> Alertar outro usuário
+                    </button>
+
+                    {% if user == ocorrencia.autor or user in ocorrencia.co_responsaveis.all %}
+                        <a href="{% url 'editar_ocorrencia' ocorrencia.id %}" class="btn btn-dark btn-sm fw-bold">
+                            <i class="bi bi-pencil-square"></i> Editar / Gerenciar Fotos
+                        </a>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Coluna da Direita: Localização Exata no Mapa + Comentários -->
+    <div class="col-lg-5">
+        <!-- Mapa da Ocorrência -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 fw-bold"><i class="bi bi-pin-map-fill text-danger"></i> Localização Exata</h6>
+                <a href="https://www.google.com/maps/search/?api=1&query={{ ocorrencia.latitude|stringformat:'f' }},{{ ocorrencia.longitude|stringformat:'f' }}" target="_blank" class="btn btn-outline-primary btn-sm">
+                    <i class="bi bi-compass"></i> Abrir no Google Maps
+                </a>
+            </div>
+            <div class="card-body p-2">
+                <div id="mapa-detalhe" style="height: 280px; width: 100%; border-radius: 8px;"></div>
+            </div>
+        </div>
+
+        <!-- Seção de Comentários -->
+        <div class="card shadow-sm">
+            <div class="card-header bg-white">
+                <h6 class="mb-0 fw-bold"><i class="bi bi-chat-dots-fill text-primary"></i> Comentários e Atualizações ({{ ocorrencia.comentarios.count }})</h6>
+            </div>
+            <div class="card-body">
+                {% if user.is_authenticated %}
+                    <form method="post" class="mb-4">
+                        {% csrf_token %}
+                        <div class="mb-2">
+                            <textarea name="texto" class="form-control" rows="2" placeholder="Escreva um comentário, combine o resgate ou informe novidades..." required></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm fw-bold">
+                            <i class="bi bi-send"></i> Comentar
+                        </button>
+                    </form>
+                {% else %}
+                    <div class="alert alert-light border text-center small mb-3">
+                        <a href="{% url 'account_login' %}">Entre na sua conta</a> para comentar e ajudar neste caso.
+                    </div>
+                {% endif %}
+
+                <div class="d-flex flex-column gap-3" style="max-height: 380px; overflow-y: auto;">
+                    {% for com in ocorrencia.comentarios.all %}
+                        <div class="p-3 bg-light rounded border">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <a href="{% url 'perfil_usuario' com.autor.username %}" class="fw-bold text-decoration-none small">
+                                    @{{ com.autor.username }}
+                                </a>
+                                <small class="text-muted" style="font-size: 0.75rem;">{{ com.criado_em|date:"d/m/Y H:i" }}</small>
+                            </div>
+                            <p class="mb-0 small">{{ com.texto }}</p>
+                        </div>
+                    {% empty %}
+                        <p class="text-muted small text-center my-3">Nenhum comentário ainda. Seja o primeiro a comentar!</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para alertar usuários cadastrados -->
+{% if user.is_authenticated %}
+<div class="modal fade" id="modalAlertarDetalhe" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" action="{% url 'enviar_alerta_usuario' ocorrencia.id %}">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h5 class="modal-title">Alertar usuário para ajudar</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-muted">Selecione um usuário cadastrado para notificar sobre: <strong>{{ ocorrencia.titulo }}</strong></p>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Usuário cadastrado:</label>
+                        <select name="destinatario_id" class="form-select" required>
+                            <option value="">-- Escolha um usuário --</option>
+                            {% for u in usuarios %}
+                                <option value="{{ u.id }}">@{{ u.username }} {% if u.first_name %}({{ u.first_name }}){% endif %}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Mensagem:</label>
+                        <input type="text" name="mensagem" class="form-control" value="Olá! Você pode ajudar a resolver esta ocorrência?" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-warning fw-bold">Enviar Alerta</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        var lat = parseFloat("{{ ocorrencia.latitude|stringformat:'f' }}");
+        var lng = parseFloat("{{ ocorrencia.longitude|stringformat:'f' }}");
+
+        var ruas = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+            maxNativeZoom: 17,
+            maxZoom: 20,
+            attribution: 'Tiles &copy; Esri'
+        });
+
+        var satelite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            maxNativeZoom: 17,
+            maxZoom: 20,
+            attribution: 'Tiles &copy; Esri'
+        });
+
+        var map = L.map('mapa-detalhe', {
+            center: [lat, lng],
+            zoom: 16,
+            layers: [ruas]
+        });
+
+        L.control.layers({
+            "Mapa de Ruas": ruas,
+            "Visão Satélite": satelite
+        }).addTo(map);
+
+        setTimeout(function() {
+            map.invalidateSize();
+        }, 300);
+
+        var corMarcador = "{% if ocorrencia.status == 'RESOLVIDO' %}green{% else %}red{% endif %}";
+        var markerHtml = `<div style="background-color:${corMarcador}; width:22px; height:22px; border-radius:50%; border:3px solid white; box-shadow: 0 0 6px #000;"></div>`;
+        var customIcon = L.divIcon({ html: markerHtml, className: '' });
+
+        L.marker([lat, lng], {icon: customIcon})
+            .addTo(map)
+            .bindPopup("<strong>{{ ocorrencia.titulo|escapejs }}</strong><br>{{ ocorrencia.endereco_referencia|escapejs }}")
+            .openPopup();
+    });
+</script>
+{% endblock %}

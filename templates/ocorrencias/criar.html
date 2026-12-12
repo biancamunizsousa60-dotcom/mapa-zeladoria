@@ -1,0 +1,144 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow-sm">
+            <div class="card-header bg-dark text-white">
+                <h5 class="mb-0"><i class="bi bi-camera-fill"></i> Novo Registro de Zeladoria ou Resgate</h5>
+            </div>
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Título da Situação</label>
+                        {{ form.titulo }}
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Categoria</label>
+                            {{ form.categoria }}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Nível de Urgência</label>
+                            {{ form.urgencia }}
+                        </div>
+                    </div>
+
+                    <div class="p-3 bg-light border rounded mb-3">
+                        <h6 class="fw-bold mb-2"><i class="bi bi-images"></i> Fotos da Situação (até 3 fotos)</h6>
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold">Foto 1 (Obrigatória - Capa):</label>
+                            {{ form.foto }}
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold">Foto 2 (Opcional):</label>
+                            {{ form.foto2 }}
+                        </div>
+                        <div>
+                            <label class="form-label small fw-bold">Foto 3 (Opcional):</label>
+                            {{ form.foto3 }}
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Localização / Ponto de Referência</label>
+                        {{ form.endereco_referencia }}
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Marque o ponto exato no mapa (ou use seu GPS):</label>
+                        <button type="button" id="btn-gps" class="btn btn-outline-primary btn-sm mb-2">
+                            <i class="bi bi-crosshair"></i> Usar minha localização atual (GPS)
+                        </button>
+                        <div id="mapa-selecao"></div>
+                        {{ form.latitude }}
+                        {{ form.longitude }}
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Descrição Detalhada</label>
+                        {{ form.descricao }}
+                    </div>
+
+                    <div class="d-flex justify-content-between">
+                        <a href="{% url 'home' %}" class="btn btn-secondary">Cancelar</a>
+                        <button type="submit" class="btn btn-success fw-bold">Publicar Alerta</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        var latInicial = -3.5622;
+        var lngInicial = -41.0919;
+
+        var ruas = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+            maxNativeZoom: 17,
+            maxZoom: 20,
+            attribution: 'Tiles &copy; Esri'
+        });
+
+        var satelite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            maxNativeZoom: 17,
+            maxZoom: 20,
+            attribution: 'Tiles &copy; Esri'
+        });
+
+        var map = L.map('mapa-selecao', {
+            center: [latInicial, lngInicial],
+            zoom: 14,
+            layers: [ruas]
+        });
+
+        L.control.layers({
+            "Mapa de Ruas": ruas,
+            "Visão Satélite": satelite
+        }).addTo(map);
+
+        setTimeout(function() {
+            map.invalidateSize();
+        }, 300);
+
+        var marker = L.marker([latInicial, lngInicial], {draggable: true}).addTo(map);
+
+        function atualizarCoords(lat, lng) {
+            document.getElementById('id_latitude').value = lat.toFixed(6);
+            document.getElementById('id_longitude').value = lng.toFixed(6);
+        }
+
+        atualizarCoords(latInicial, lngInicial);
+
+        marker.on('dragend', function(e) {
+            var pos = marker.getLatLng();
+            atualizarCoords(pos.lat, pos.lng);
+        });
+
+        map.on('click', function(e) {
+            marker.setLatLng(e.latlng);
+            atualizarCoords(e.latlng.lat, e.latlng.lng);
+        });
+
+        document.getElementById('btn-gps').addEventListener('click', function() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(function(pos) {
+                    var lat = pos.coords.latitude;
+                    var lng = pos.coords.longitude;
+                    map.setView([lat, lng], 16);
+                    marker.setLatLng([lat, lng]);
+                    atualizarCoords(lat, lng);
+                }, function() {
+                    alert('Não foi possível obter sua localização. Verifique a permissão de GPS no navegador.');
+                });
+            }
+        });
+    });
+</script>
+{% endblock %}
