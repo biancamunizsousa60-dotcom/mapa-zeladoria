@@ -6,7 +6,7 @@ from django.contrib import messages
 from django.conf import settings
 from django.db.models import Q
 from .models import Ocorrencia, NotificacaoAlerta, Comentario, PerfilUsuario, Seguindo
-from .forms import OcorrenciaForm, OcorrenciaEditForm, PerfilForm
+from .forms import OcorrenciaForm, OcorrenciaEditForm, PerfilForm, UsuarioUpdateForm
 
 
 def publicar_nas_redes_sociais(ocorrencia, request):
@@ -256,24 +256,27 @@ def perfil_usuario(request, username):
     usuario_perfil = get_object_or_404(User, username=username)
     perfil, _ = PerfilUsuario.objects.get_or_create(usuario=usuario_perfil)
 
-    # Atualização da foto de perfil ou bio pelo próprio dono do perfil
     if request.method == 'POST' and request.user == usuario_perfil:
+        form_usuario = UsuarioUpdateForm(request.POST, instance=usuario_perfil)
         form_perfil = PerfilForm(request.POST, request.FILES, instance=perfil)
-        if form_perfil.is_valid():
+        if form_usuario.is_valid() and form_perfil.is_valid():
+            user_salvo = form_usuario.save()
             if request.POST.get('remover_foto_perfil') == 'on' and perfil.foto_perfil:
                 perfil.foto_perfil.delete(save=False)
                 perfil.foto_perfil = None
             form_perfil.save()
-            messages.success(request, 'Foto e informações do perfil atualizadas!')
-            return redirect('perfil_usuario', username=usuario_perfil.username)
+            messages.success(request, 'Dados e foto do perfil atualizados!')
+            return redirect('perfil_usuario', username=user_salvo.username)
+        else:
+            messages.error(request, 'Não foi possível salvar. Verifique se esse nome de usuário já está em uso.')
     else:
+        form_usuario = UsuarioUpdateForm(instance=usuario_perfil)
         form_perfil = PerfilForm(instance=perfil)
 
     publicacoes = Ocorrencia.objects.filter(
         Q(autor=usuario_perfil) | Q(co_responsaveis=usuario_perfil)
     ).distinct()
 
-    # Lista de amigos (quem este perfil segue) e seguidores
     amigos_seguindo = [s.seguido for s in Seguindo.objects.filter(seguidor=usuario_perfil).select_related('seguido')]
     seguidores = [s.seguidor for s in Seguindo.objects.filter(seguido=usuario_perfil).select_related('seguidor')]
 
@@ -291,6 +294,7 @@ def perfil_usuario(request, username):
     return render(request, 'ocorrencias/perfil.html', {
         'usuario_perfil': usuario_perfil,
         'perfil': perfil,
+        'form_usuario': form_usuario,
         'form_perfil': form_perfil,
         'publicacoes': publicacoes,
         'amigos_seguindo': amigos_seguindo,

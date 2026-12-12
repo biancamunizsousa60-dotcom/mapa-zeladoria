@@ -1,5 +1,22 @@
 from django import forms
+from django.contrib.auth.models import User
 from .models import Ocorrencia, PerfilUsuario
+
+
+class UsuarioUpdateForm(forms.ModelForm):
+    class Meta:
+        model = User
+        fields = ['first_name', 'last_name', 'username']
+        labels = {
+            'first_name': 'Nome',
+            'last_name': 'Sobrenome',
+            'username': 'Nome de usuário (@)',
+        }
+        widgets = {
+            'first_name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Seu nome'}),
+            'last_name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Seu sobrenome'}),
+            'username': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'ex: biancamuniz'}),
+        }
 
 
 class PerfilForm(forms.ModelForm):

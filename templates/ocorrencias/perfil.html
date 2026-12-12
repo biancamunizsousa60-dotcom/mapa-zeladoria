@@ -17,7 +17,7 @@
                 {% if user == usuario_perfil %}
                     <div>
                         <button type="button" class="btn btn-outline-primary btn-sm mt-1" data-bs-toggle="modal" data-bs-target="#modalEditarPerfil">
-                            <i class="bi bi-camera"></i> Alterar Foto / Bio
+                            <i class="bi bi-pencil-square"></i> Editar Perfil / Foto
                         </button>
                     </div>
                 {% endif %}
@@ -27,7 +27,12 @@
             <div class="col-md-9">
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
                     <div>
-                        <h3 class="fw-bold mb-0">@{{ usuario_perfil.username }}</h3>
+                        {% if usuario_perfil.get_full_name %}
+                            <h3 class="fw-bold mb-0">{{ usuario_perfil.get_full_name }}</h3>
+                            <span class="text-muted fw-semibold d-block mb-1">@{{ usuario_perfil.username }}</span>
+                        {% else %}
+                            <h3 class="fw-bold mb-0">@{{ usuario_perfil.username }}</h3>
+                        {% endif %}
                         {% if perfil.bio %}
                             <p class="text-muted mb-1">{{ perfil.bio }}</p>
                         {% endif %}
@@ -170,9 +175,12 @@
                                             {{ amigo.username|slice:":1"|upper }}
                                         </div>
                                     {% endif %}
-                                    <a href="{% url 'perfil_usuario' amigo.username %}" class="fw-bold text-decoration-none text-dark">
-                                        @{{ amigo.username }}
-                                    </a>
+                                    <div>
+                                        <a href="{% url 'perfil_usuario' amigo.username %}" class="fw-bold text-decoration-none text-dark d-block">
+                                            {{ amigo.get_full_name|default:amigo.username }}
+                                        </a>
+                                        <small class="text-muted">@{{ amigo.username }}</small>
+                                    </div>
                                 </div>
                                 {% if user.is_authenticated and user != amigo %}
                                     <a href="{% url 'toggle_seguir_usuario' amigo.username %}" class="btn btn-sm {% if amigo.id in ids_que_eu_sigo %}btn-outline-secondary{% else %}btn-primary{% endif %} fw-bold">
@@ -190,7 +198,7 @@
     </div>
 </div>
 
-<!-- Modal Editar Foto e Bio (Apenas dono do perfil) -->
+<!-- Modal Editar Perfil e Foto (Apenas dono do perfil) -->
 {% if user == usuario_perfil %}
 <div class="modal fade" id="modalEditarPerfil" tabindex="-1">
     <div class="modal-dialog">
@@ -198,10 +206,26 @@
             <form method="post" enctype="multipart/form-data">
                 {% csrf_token %}
                 <div class="modal-header">
-                    <h5 class="modal-title fw-bold">Editar Foto de Perfil</h5>
+                    <h5 class="modal-title fw-bold">Editar Perfil</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">Nome:</label>
+                            {{ form_usuario.first_name }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">Sobrenome:</label>
+                            {{ form_usuario.last_name }}
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Nome de usuário (@):</label>
+                        {{ form_usuario.username }}
+                        <small class="text-muted">Sem espaços ou acentos (ex: biancamuniz)</small>
+                    </div>
+                    <hr>
                     <div class="mb-3">
                         <label class="form-label fw-bold">Escolher nova foto:</label>
                         {{ form_perfil.foto_perfil }}
