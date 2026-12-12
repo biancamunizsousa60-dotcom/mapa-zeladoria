@@ -1,5 +1,16 @@
 from django import forms
-from .models import Ocorrencia
+from .models import Ocorrencia, PerfilUsuario
+
+
+class PerfilForm(forms.ModelForm):
+    class Meta:
+        model = PerfilUsuario
+        fields = ['foto_perfil', 'bio']
+        widgets = {
+            'foto_perfil': forms.FileInput(attrs={'class': 'form-control'}),
+            'bio': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ex: Voluntário de resgate animal em Viçosa...'}),
+        }
+
 
 class OcorrenciaForm(forms.ModelForm):
     class Meta:
@@ -20,6 +31,7 @@ class OcorrenciaForm(forms.ModelForm):
             'longitude': forms.HiddenInput(),
             'descricao': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Descreva os detalhes da situação...'}),
         }
+
 
 class OcorrenciaEditForm(forms.ModelForm):
     class Meta:

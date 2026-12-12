@@ -130,3 +130,24 @@ DEFAULT_FROM_EMAIL = 'noreply@mapazeladoria.org'
 META_ACCESS_TOKEN = os.environ.get('META_ACCESS_TOKEN', '')
 INSTAGRAM_BUSINESS_ID = os.environ.get('INSTAGRAM_BUSINESS_ID', '')
 FACEBOOK_PAGE_ID = os.environ.get('FACEBOOK_PAGE_ID', '')
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+        },
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': 'ERROR',
+    },
+    'loggers': {
+        'django': {
+            'handlers': ['console'],
+            'level': 'ERROR',
+            'propagate': False,
+        },
+    },
+}

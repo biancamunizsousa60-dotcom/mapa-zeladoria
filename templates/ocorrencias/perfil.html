@@ -2,66 +2,230 @@
 
 {% block content %}
 <div class="card shadow-sm mb-4">
-    <div class="card-body d-flex justify-content-between align-items-center flex-wrap">
-        <div>
-            <h3 class="fw-bold mb-0"><i class="bi bi-person-badge"></i> @{{ usuario_perfil.username }}</h3>
-            <p class="text-muted mb-0">
-                Total de ocorrências acompanhadas: <strong>{{ publicacoes.count }}</strong>
-            </p>
-        </div>
-        {% if user == usuario_perfil %}
-            <a href="{% url 'criar_ocorrencia' %}" class="btn btn-success fw-bold">
-                <i class="bi bi-plus-lg"></i> Nova Publicação
-            </a>
-        {% endif %}
-    </div>
-</div>
+    <div class="card-body p-4">
+        <div class="row align-items-center g-4">
+            <!-- Foto de Perfil -->
+            <div class="col-md-3 text-center">
+                {% if perfil.foto_perfil %}
+                    <img src="{{ perfil.foto_perfil.url }}" class="rounded-circle border shadow-sm mb-2" style="width: 140px; height: 140px; object-fit: cover;" alt="@{{ usuario_perfil.username }}">
+                {% else %}
+                    <div class="rounded-circle bg-dark text-white d-inline-flex align-items-center justify-content-center fw-bold shadow-sm mb-2" style="width: 140px; height: 140px; font-size: 3.5rem;">
+                        {{ usuario_perfil.username|slice:":1"|upper }}
+                    </div>
+                {% endif %}
 
-<h5 class="fw-bold mb-3">Denúncias e Registros de @{{ usuario_perfil.username }}</h5>
+                {% if user == usuario_perfil %}
+                    <div>
+                        <button type="button" class="btn btn-outline-primary btn-sm mt-1" data-bs-toggle="modal" data-bs-target="#modalEditarPerfil">
+                            <i class="bi bi-camera"></i> Alterar Foto / Bio
+                        </button>
+                    </div>
+                {% endif %}
+            </div>
 
-<div class="row g-4">
-    {% for item in publicacoes %}
-    <div class="col-md-6 col-lg-4">
-        <div class="card h-100 {% if item.status == 'RESOLVIDO' %}moldura-resolvido{% else %}moldura-pendente{% endif %}">
-            <a href="{% url 'detalhe_ocorrencia' item.id %}">
-                <img src="{{ item.foto.url }}" class="card-img-top" alt="{{ item.titulo }}">
-            </a>
-            <div class="card-body d-flex flex-column">
-                <div class="d-flex justify-content-between mb-2">
-                    {% if item.status == 'RESOLVIDO' %}
-                        <span class="badge bg-success">RESOLVIDO</span>
-                    {% else %}
-                        <span class="badge bg-danger">NÃO RESOLVIDO</span>
-                    {% endif %}
-                    <span class="badge bg-secondary">{{ item.criado_em|date:"d/m/Y" }}</span>
-                </div>
+            <!-- Dados, Pontuação, Estrelas e Botão Seguir -->
+            <div class="col-md-9">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                    <div>
+                        <h3 class="fw-bold mb-0">@{{ usuario_perfil.username }}</h3>
+                        {% if perfil.bio %}
+                            <p class="text-muted mb-1">{{ perfil.bio }}</p>
+                        {% endif %}
+                    </div>
 
-                <h5 class="card-title fw-bold">
-                    <a href="{% url 'detalhe_ocorrencia' item.id %}" class="text-dark text-decoration-none">
-                        {{ item.titulo }}
-                    </a>
-                </h5>
-                <p class="small text-muted mb-2"><i class="bi bi-geo-alt"></i> {{ item.endereco_referencia }}</p>
-                <p class="card-text small flex-grow-1">{{ item.descricao|truncatewords:25 }}</p>
-
-                <div class="d-grid gap-2 mt-2">
-                    <a href="{% url 'detalhe_ocorrencia' item.id %}" class="btn btn-primary btn-sm fw-bold">
-                        <i class="bi bi-eye"></i> Ver Detalhes / Comentários ({{ item.comentarios.count }})
-                    </a>
-
-                    {% if user == item.autor or user in item.co_responsaveis.all %}
-                        <a href="{% url 'editar_ocorrencia' item.id %}" class="btn btn-outline-dark btn-sm fw-bold">
-                            <i class="bi bi-pencil-square"></i> Editar / Mudar para Resolvido
+                    {% if user.is_authenticated and user != usuario_perfil %}
+                        <a href="{% url 'toggle_seguir_usuario' usuario_perfil.username %}" class="btn {% if ja_segue %}btn-outline-secondary{% else %}btn-primary{% endif %} fw-bold">
+                            {% if ja_segue %}
+                                <i class="bi bi-person-check-fill"></i> Seguindo
+                            {% else %}
+                                <i class="bi bi-person-plus-fill"></i> Seguir
+                            {% endif %}
                         </a>
                     {% endif %}
+                </div>
+
+                <!-- Estrelas e Pontuação -->
+                <div class="p-3 bg-light rounded border mb-3">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                        <div>
+                            <span class="fw-bold text-uppercase small text-muted d-block">Nível de Colaboração</span>
+                            <span class="fs-4 text-warning">
+                                {% for i in faixa_estrelas %}
+                                    {% if i <= perfil.estrelas %}
+                                        <i class="bi bi-star-fill"></i>
+                                    {% else %}
+                                        <i class="bi bi-star"></i>
+                                    {% endif %}
+                                {% endfor %}
+                            </span>
+                            <span class="badge bg-dark ms-2 fs-6">{{ perfil.pontuacao }} pontos</span>
+                        </div>
+                        <div class="d-flex gap-3 text-center">
+                            <div class="px-3 py-1 bg-white rounded border">
+                                <span class="fw-bold fs-5 d-block text-danger">{{ perfil.total_denuncias }}</span>
+                                <small class="text-muted">Denúncias</small>
+                            </div>
+                            <div class="px-3 py-1 bg-white rounded border">
+                                <span class="fw-bold fs-5 d-block text-success">{{ perfil.total_resolvidas }}</span>
+                                <small class="text-muted">Resolvidas</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Contadores de Amigos (Seguindo / Seguidores) -->
+                <div class="d-flex flex-wrap gap-3">
+                    <button type="button" class="btn btn-outline-dark btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalAmigosSeguindo">
+                        <i class="bi bi-people-fill text-primary"></i> Seguindo / Amigos ({{ amigos_seguindo|length }})
+                    </button>
+                    <span class="btn btn-light btn-sm border disabled text-dark">
+                        <strong>{{ seguidores|length }}</strong> Seguidores
+                    </span>
                 </div>
             </div>
         </div>
     </div>
+</div>
+
+<!-- Notificações (Visível apenas para o dono do perfil) -->
+{% if user == usuario_perfil and notificacoes_recebidas %}
+<div class="card shadow-sm mb-4 border-warning">
+    <div class="card-header bg-warning-subtle fw-bold">
+        <i class="bi bi-bell-fill text-warning"></i> Suas Notificações Recentes
+    </div>
+    <div class="list-group list-group-flush" style="max-height: 220px; overflow-y: auto;">
+        {% for notif in notificacoes_recebidas %}
+            <div class="list-group-item d-flex justify-content-between align-items-center small">
+                <div>
+                    <a href="{% url 'perfil_usuario' notif.remetente.username %}" class="fw-bold text-decoration-none">@{{ notif.remetente.username }}</a>: 
+                    {{ notif.mensagem }}
+                    {% if notif.ocorrencia %}
+                        — <a href="{% url 'detalhe_ocorrencia' notif.ocorrencia.id %}" class="fw-bold">{{ notif.ocorrencia.titulo }}</a>
+                    {% endif %}
+                </div>
+                <span class="text-muted" style="font-size: 0.75rem;">{{ notif.criado_em|date:"d/m H:i" }}</span>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Publicações do Usuário -->
+<h4 class="fw-bold mb-3"><i class="bi bi-grid-3x3-gap-fill"></i> Ocorrências Registradas ou Acompanhadas ({{ publicacoes.count }})</h4>
+<div class="row g-4">
+    {% for item in publicacoes %}
+        <div class="col-md-6 col-lg-4">
+            <div class="card shadow-sm h-100 {% if item.status == 'RESOLVIDO' %}moldura-resolvido{% else %}moldura-pendente{% endif %}">
+                <a href="{% url 'detalhe_ocorrencia' item.id %}">
+                    <img src="{{ item.foto.url }}" class="card-img-top" alt="{{ item.titulo }}">
+                </a>
+                <div class="card-body d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        {% if item.status == 'RESOLVIDO' %}
+                            <span class="badge bg-success">RESOLVIDO</span>
+                        {% else %}
+                            <span class="badge bg-danger">NÃO RESOLVIDO</span>
+                        {% endif %}
+                        <small class="text-muted">{{ item.criado_em|date:"d/m/Y" }}</small>
+                    </div>
+                    <h5 class="card-title fw-bold">
+                        <a href="{% url 'detalhe_ocorrencia' item.id %}" class="text-decoration-none text-dark">{{ item.titulo }}</a>
+                    </h5>
+                    <p class="text-muted small mb-2"><i class="bi bi-pin-map"></i> {{ item.endereco_referencia }}</p>
+                    <p class="card-text small flex-grow-1">{{ item.descricao|truncatewords:18 }}</p>
+                    <div class="d-flex gap-2 mt-2">
+                        <a href="{% url 'detalhe_ocorrencia' item.id %}" class="btn btn-outline-dark btn-sm flex-grow-1">Ver detalhes</a>
+                        {% if user == item.autor or user in item.co_responsaveis.all %}
+                            <a href="{% url 'editar_ocorrencia' item.id %}" class="btn btn-dark btn-sm">Editar</a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
     {% empty %}
         <div class="col-12">
-            <p class="text-muted">Este usuário ainda não possui publicações registradas.</p>
+            <div class="alert alert-light border text-center">Nenhuma publicação registrada por este usuário ainda.</div>
         </div>
     {% endfor %}
 </div>
+
+<!-- Modal Lista de Amigos (Seguindo) -->
+<div class="modal fade" id="modalAmigosSeguindo" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold"><i class="bi bi-people-fill text-primary"></i> Amigos que @{{ usuario_perfil.username }} segue</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                {% if amigos_seguindo %}
+                    <div class="list-group">
+                        {% for amigo in amigos_seguindo %}
+                            <div class="list-group-item d-flex align-items-center justify-content-between">
+                                <div class="d-flex align-items-center gap-2">
+                                    {% if amigo.perfil.foto_perfil %}
+                                        <img src="{{ amigo.perfil.foto_perfil.url }}" style="width: 38px; height: 38px; object-fit: cover;" class="rounded-circle border" alt="{{ amigo.username }}">
+                                    {% else %}
+                                        <div class="rounded-circle bg-secondary text-white d-flex align-items-center justify-content-center fw-bold" style="width: 38px; height: 38px;">
+                                            {{ amigo.username|slice:":1"|upper }}
+                                        </div>
+                                    {% endif %}
+                                    <a href="{% url 'perfil_usuario' amigo.username %}" class="fw-bold text-decoration-none text-dark">
+                                        @{{ amigo.username }}
+                                    </a>
+                                </div>
+                                {% if user.is_authenticated and user != amigo %}
+                                    <a href="{% url 'toggle_seguir_usuario' amigo.username %}" class="btn btn-sm {% if amigo.id in ids_que_eu_sigo %}btn-outline-secondary{% else %}btn-primary{% endif %} fw-bold">
+                                        {% if amigo.id in ids_que_eu_sigo %}Seguindo{% else %}Seguir{% endif %}
+                                    </a>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-muted text-center my-3">@{{ usuario_perfil.username }} ainda não segue ninguém.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Editar Foto e Bio (Apenas dono do perfil) -->
+{% if user == usuario_perfil %}
+<div class="modal fade" id="modalEditarPerfil" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Editar Foto de Perfil</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Escolher nova foto:</label>
+                        {{ form_perfil.foto_perfil }}
+                    </div>
+                    {% if perfil.foto_perfil %}
+                        <div class="form-check mb-3">
+                            <input class="form-check-input border-danger" type="checkbox" name="remover_foto_perfil" id="remover_foto_perfil">
+                            <label class="form-check-label text-danger small fw-bold" for="remover_foto_perfil">
+                                Apagar foto atual
+                            </label>
+                        </div>
+                    {% endif %}
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Biografia curta:</label>
+                        {{ form_perfil.bio }}
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary fw-bold">Salvar Perfil</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
 {% endblock %}

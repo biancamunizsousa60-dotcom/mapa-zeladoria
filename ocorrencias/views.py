@@ -5,8 +5,8 @@ from django.contrib.auth.models import User
 from django.contrib import messages
 from django.conf import settings
 from django.db.models import Q
-from .models import Ocorrencia, NotificacaoAlerta, Comentario
-from .forms import OcorrenciaForm, OcorrenciaEditForm
+from .models import Ocorrencia, NotificacaoAlerta, Comentario, PerfilUsuario, Seguindo
+from .forms import OcorrenciaForm, OcorrenciaEditForm, PerfilForm
 
 
 def publicar_nas_redes_sociais(ocorrencia, request):
@@ -64,7 +64,7 @@ def publicar_nas_redes_sociais(ocorrencia, request):
 def home(request):
     ocorrencias = Ocorrencia.objects.all()
     usuarios = User.objects.exclude(id=request.user.id) if request.user.is_authenticated else User.objects.all()
-    
+
     status_filtro = request.GET.get('status')
     if status_filtro in ['PENDENTE', 'RESOLVIDO']:
         ocorrencias = ocorrencias.filter(status=status_filtro)
@@ -81,6 +81,38 @@ def home(request):
     return render(request, 'ocorrencias/home.html', context)
 
 
+def pesquisar(request):
+    termo = request.GET.get('q', '').strip()
+    ocorrencias_encontradas = Ocorrencia.objects.none()
+    usuarios_encontrados = User.objects.none()
+
+    if termo:
+        ocorrencias_encontradas = Ocorrencia.objects.filter(
+            Q(titulo__icontains=termo) |
+            Q(descricao__icontains=termo) |
+            Q(endereco_referencia__icontains=termo)
+        ).distinct()
+
+        usuarios_encontrados = User.objects.filter(
+            Q(username__icontains=termo) |
+            Q(first_name__icontains=termo) |
+            Q(last_name__icontains=termo)
+        ).distinct()
+    else:
+        usuarios_encontrados = User.objects.all().order_by('-date_joined')[:12]
+
+    ids_seguindo = []
+    if request.user.is_authenticated:
+        ids_seguindo = list(Seguindo.objects.filter(seguidor=request.user).values_list('seguido_id', flat=True))
+
+    return render(request, 'ocorrencias/pesquisar.html', {
+        'termo': termo,
+        'ocorrencias_encontradas': ocorrencias_encontradas,
+        'usuarios_encontrados': usuarios_encontrados,
+        'ids_seguindo': ids_seguindo,
+    })
+
+
 def detalhe_ocorrencia(request, pk):
     ocorrencia = get_object_or_404(Ocorrencia, pk=pk)
     usuarios = User.objects.exclude(id=request.user.id) if request.user.is_authenticated else User.objects.all()
@@ -89,7 +121,7 @@ def detalhe_ocorrencia(request, pk):
         if not request.user.is_authenticated:
             messages.error(request, 'Faça login para comentar nesta ocorrência.')
             return redirect('account_login')
-        
+
         texto = request.POST.get('texto', '').strip()
         if texto:
             Comentario.objects.create(
@@ -114,13 +146,13 @@ def criar_ocorrencia(request):
             ocorrencia = form.save(commit=False)
             ocorrencia.autor = request.user
             ocorrencia.save()
-            
+
             enviado = publicar_nas_redes_sociais(ocorrencia, request)
             if enviado:
                 messages.success(request, 'Ocorrência registrada e publicada automaticamente no Instagram e Facebook!')
             else:
                 messages.success(request, 'Ocorrência registrada no mapa!')
-            
+
             return redirect('home')
     else:
         form = OcorrenciaForm()
@@ -130,7 +162,7 @@ def criar_ocorrencia(request):
 @login_required
 def editar_ocorrencia(request, pk):
     ocorrencia = get_object_or_404(Ocorrencia, pk=pk)
-    
+
     if request.user != ocorrencia.autor and request.user not in ocorrencia.co_responsaveis.all():
         messages.error(request, 'Você não tem permissão para editar esta publicação.')
         return redirect('home')
@@ -139,15 +171,14 @@ def editar_ocorrencia(request, pk):
         form = OcorrenciaEditForm(request.POST, request.FILES, instance=ocorrencia)
         if form.is_valid():
             obj = form.save(commit=False)
-            
-            # Apaga foto 2 ou 3 caso o usuário tenha marcado a opção de remover
+
             if request.POST.get('remover_foto2') == 'on':
                 obj.foto2.delete(save=False)
                 obj.foto2 = None
             if request.POST.get('remover_foto3') == 'on':
                 obj.foto3.delete(save=False)
                 obj.foto3 = None
-                
+
             obj.save()
             messages.success(request, 'Situação da publicação atualizada com sucesso!')
             return redirect('detalhe_ocorrencia', pk=ocorrencia.pk)
@@ -168,7 +199,7 @@ def assumir_corresponsabilidade(request, pk):
     else:
         ocorrencia.co_responsaveis.add(request.user)
         messages.success(request, 'Você agora é co-responsável por ajudar a resolver este alerta!')
-    
+
     next_url = request.META.get('HTTP_REFERER')
     return redirect(next_url or 'home')
 
@@ -179,7 +210,7 @@ def enviar_alerta_usuario(request, pk):
         ocorrencia = get_object_or_404(Ocorrencia, pk=pk)
         destinatario_id = request.POST.get('destinatario_id')
         mensagem = request.POST.get('mensagem', 'Precisamos da sua ajuda neste ponto!')
-        
+
         destinatario = get_object_or_404(User, id=destinatario_id)
         NotificacaoAlerta.objects.create(
             ocorrencia=ocorrencia,
@@ -192,16 +223,80 @@ def enviar_alerta_usuario(request, pk):
     return redirect(next_url or 'home')
 
 
+@login_required
+def toggle_seguir_usuario(request, username):
+    usuario_alvo = get_object_or_404(User, username=username)
+
+    if usuario_alvo == request.user:
+        messages.warning(request, 'Você não pode seguir a si mesmo.')
+        return redirect('perfil_usuario', username=username)
+
+    relacao, criada = Seguindo.objects.get_or_create(
+        seguidor=request.user,
+        seguido=usuario_alvo
+    )
+
+    if criada:
+        NotificacaoAlerta.objects.create(
+            ocorrencia=None,
+            remetente=request.user,
+            destinatario=usuario_alvo,
+            mensagem=f"@{request.user.username} começou a seguir você!"
+        )
+        messages.success(request, f'Você agora está seguindo @{usuario_alvo.username}!')
+    else:
+        relacao.delete()
+        messages.info(request, f'Você deixou de seguir @{usuario_alvo.username}.')
+
+    next_url = request.META.get('HTTP_REFERER')
+    return redirect(next_url or 'perfil_usuario', username=username)
+
+
 def perfil_usuario(request, username):
     usuario_perfil = get_object_or_404(User, username=username)
+    perfil, _ = PerfilUsuario.objects.get_or_create(usuario=usuario_perfil)
+
+    # Atualização da foto de perfil ou bio pelo próprio dono do perfil
+    if request.method == 'POST' and request.user == usuario_perfil:
+        form_perfil = PerfilForm(request.POST, request.FILES, instance=perfil)
+        if form_perfil.is_valid():
+            if request.POST.get('remover_foto_perfil') == 'on' and perfil.foto_perfil:
+                perfil.foto_perfil.delete(save=False)
+                perfil.foto_perfil = None
+            form_perfil.save()
+            messages.success(request, 'Foto e informações do perfil atualizadas!')
+            return redirect('perfil_usuario', username=usuario_perfil.username)
+    else:
+        form_perfil = PerfilForm(instance=perfil)
+
     publicacoes = Ocorrencia.objects.filter(
         Q(autor=usuario_perfil) | Q(co_responsaveis=usuario_perfil)
     ).distinct()
-    
-    if request.user == usuario_perfil:
-        NotificacaoAlerta.objects.filter(destinatario=request.user, lida=False).update(lida=True)
+
+    # Lista de amigos (quem este perfil segue) e seguidores
+    amigos_seguindo = [s.seguido for s in Seguindo.objects.filter(seguidor=usuario_perfil).select_related('seguido')]
+    seguidores = [s.seguidor for s in Seguindo.objects.filter(seguido=usuario_perfil).select_related('seguidor')]
+
+    ja_segue = False
+    ids_que_eu_sigo = []
+    notificacoes_recebidas = []
+
+    if request.user.is_authenticated:
+        ja_segue = Seguindo.objects.filter(seguidor=request.user, seguido=usuario_perfil).exists()
+        ids_que_eu_sigo = list(Seguindo.objects.filter(seguidor=request.user).values_list('seguido_id', flat=True))
+        if request.user == usuario_perfil:
+            notificacoes_recebidas = NotificacaoAlerta.objects.filter(destinatario=request.user)[:15]
+            NotificacaoAlerta.objects.filter(destinatario=request.user, lida=False).update(lida=True)
 
     return render(request, 'ocorrencias/perfil.html', {
         'usuario_perfil': usuario_perfil,
-        'publicacoes': publicacoes
+        'perfil': perfil,
+        'form_perfil': form_perfil,
+        'publicacoes': publicacoes,
+        'amigos_seguindo': amigos_seguindo,
+        'seguidores': seguidores,
+        'ja_segue': ja_segue,
+        'ids_que_eu_sigo': ids_que_eu_sigo,
+        'notificacoes_recebidas': notificacoes_recebidas,
+        'faixa_estrelas': range(1, 6),
     })
