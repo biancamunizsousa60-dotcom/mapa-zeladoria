@@ -4,12 +4,15 @@
 <!-- Notificações recebidas pelo usuário logado -->
 {% if alertas_nao_lidos %}
 <div class="alert alert-warning border-warning shadow-sm mb-4">
-    <h6 class="fw-bold"><i class="bi bi-bell-fill"></i> Você tem {{ alertas_nao_lidos.count }} alerta(s) pendente(s):</h6>
+    <h6 class="fw-bold"><i class="bi bi-bell-fill"></i> Você tem {{ alertas_nao_lidos.count }} notificação(ões) recente(s):</h6>
     <ul class="mb-0 small">
         {% for alerta in alertas_nao_lidos %}
             <li>
-                <strong>@{{ alerta.remetente.username }}</strong> sobre 
-                <a href="{% url 'detalhe_ocorrencia' alerta.ocorrencia.id %}" class="fw-bold">{{ alerta.ocorrencia.titulo }}</a>: "{{ alerta.mensagem }}"
+                <a href="{% url 'perfil_usuario' alerta.remetente.username %}" class="fw-bold text-decoration-none">@{{ alerta.remetente.username }}</a>: 
+                "{{ alerta.mensagem }}"
+                {% if alerta.ocorrencia %}
+                    — <a href="{% url 'detalhe_ocorrencia' alerta.ocorrencia.id %}" class="fw-bold">{{ alerta.ocorrencia.titulo }}</a>
+                {% endif %}
             </li>
         {% endfor %}
     </ul>
@@ -21,13 +24,13 @@
     <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2 py-3">
         <h5 class="mb-0 fw-bold"><i class="bi bi-map text-primary"></i> Mapa Interativo do Município</h5>
         <div class="btn-group btn-group-sm">
-            <a href="{% url 'home' %}" class="btn btn-outline-secondary">Todos</a>
-            <a href="?status=PENDENTE" class="btn btn-outline-danger">Não Resolvidos (Vermelho)</a>
-            <a href="?status=RESOLVIDO" class="btn btn-outline-success">Resolvidos (Verde)</a>
+            <a href="{% url 'home' %}" class="btn btn-outline-secondary {% if not request.GET.status %}active{% endif %}">Todos</a>
+            <a href="?status=PENDENTE" class="btn btn-outline-danger {% if request.GET.status == 'PENDENTE' %}active{% endif %}">Não Resolvidos (Vermelho)</a>
+            <a href="?status=RESOLVIDO" class="btn btn-outline-success {% if request.GET.status == 'RESOLVIDO' %}active{% endif %}">Resolvidos (Verde)</a>
         </div>
     </div>
     <div class="card-body p-2">
-        <div id="mapa-principal"></div>
+        <div id="mapa-principal" style="height: 460px; width: 100%; border-radius: 8px; z-index: 1;"></div>
     </div>
 </div>
 
@@ -199,19 +202,23 @@
         }, 300);
 
         {% for item in ocorrencias %}
-            var corMarcador = "{% if item.status == 'RESOLVIDO' %}green{% else %}red{% endif %}";
-            var markerHtml = `<div style="background-color:${corMarcador}; width:18px; height:18px; border-radius:50%; border:2px solid white; box-shadow: 0 0 5px #000;"></div>`;
-            var customIcon = L.divIcon({ html: markerHtml, className: '' });
+            var lat = parseFloat("{{ item.latitude }}".replace(",", "."));
+            var lng = parseFloat("{{ item.longitude }}".replace(",", "."));
+            if (!isNaN(lat) && !isNaN(lng)) {
+                var corMarcador = "{% if item.status == 'RESOLVIDO' %}green{% else %}red{% endif %}";
+                var markerHtml = `<div style="background-color:${corMarcador}; width:18px; height:18px; border-radius:50%; border:2px solid white; box-shadow: 0 0 5px #000;"></div>`;
+                var customIcon = L.divIcon({ html: markerHtml, className: '' });
 
-            L.marker([{{ item.latitude|stringformat:"f" }}, {{ item.longitude|stringformat:"f" }}], {icon: customIcon})
-                .addTo(map)
-                .bindPopup(`
-                    <strong>{{ item.titulo|escapejs }}</strong><br>
-                    Status: <b>{{ item.get_status_display }}</b><br>
-                    Local: {{ item.endereco_referencia|escapejs }}<br>
-                    <img src="{{ item.foto.url }}" style="width:140px; height:90px; object-fit:cover; margin-top:5px; border-radius:4px;"><br>
-                    <a href="{% url 'detalhe_ocorrencia' item.id %}" class="btn btn-dark btn-sm text-white mt-2 w-100">Abrir Detalhes</a>
-                `);
+                L.marker([lat, lng], {icon: customIcon})
+                    .addTo(map)
+                    .bindPopup(`
+                        <strong>{{ item.titulo|escapejs }}</strong><br>
+                        Status: <b>{{ item.get_status_display }}</b><br>
+                        Local: {{ item.endereco_referencia|escapejs }}<br>
+                        <img src="{{ item.foto.url }}" style="width:140px; height:90px; object-fit:cover; margin-top:5px; border-radius:4px;"><br>
+                        <a href="{% url 'detalhe_ocorrencia' item.id %}" class="btn btn-dark btn-sm text-white mt-2 w-100">Abrir Detalhes</a>
+                    `);
+            }
         {% endfor %}
     });
 </script>
