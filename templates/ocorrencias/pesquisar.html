@@ -7,7 +7,7 @@
             <div class="card-body p-4">
                 <h4 class="fw-bold mb-3"><i class="bi bi-search text-primary"></i> Pesquisar Ocorrências e Pessoas</h4>
                 <form method="get" action="{% url 'pesquisar' %}" class="d-flex gap-2">
-                    <input type="text" name="q" value="{{ termo }}" class="form-control form-control-lg" placeholder="Digite nome de usuário, bairro, rua, animal ou problema...">
+                    <input type="text" name="q" value="{{ termo }}" class="form-control form-control-lg" placeholder="Digite nome, @usuário, bairro, rua, animal ou problema...">
                     <button type="submit" class="btn btn-primary btn-lg fw-bold px-4">Buscar</button>
                 </form>
             </div>
@@ -36,8 +36,9 @@
                             {% endif %}
                             <div>
                                 <a href="{% url 'perfil_usuario' u.username %}" class="fw-bold text-decoration-none text-dark d-block">
-                                    @{{ u.username }}
+                                    {{ u.get_full_name|default:u.username }}
                                 </a>
+                                <small class="text-muted d-block">@{{ u.username }}</small>
                                 <small class="text-warning">
                                     {% for i in "12345" %}
                                         {% if forloop.counter <= u.perfil.estrelas %}
@@ -47,7 +48,7 @@
                                         {% endif %}
                                     {% endfor %}
                                 </small>
-                                <small class="text-muted d-block">{{ u.perfil.pontuacao }} pts</small>
+                                <small class="text-muted ms-1">{{ u.perfil.pontuacao }} pts</small>
                             </div>
                         </div>
 
