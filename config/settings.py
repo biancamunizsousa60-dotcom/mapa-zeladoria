@@ -93,18 +93,12 @@ SOCIALACCOUNT_PROVIDERS = {
     },
     'facebook': {
         'METHOD': 'oauth2',
-        'SCOPE': ['email', 'public_profile', 'instagram_basic'],
+        'SCOPE': ['instagram_basic'],
         'AUTH_PARAMS': {
             'config_id': '1161924699948616',
         },
-        'FIELDS': ['id', 'email', 'name', 'first_name', 'last_name'],
+        'FIELDS': ['id', 'name'],
     },
-    'instagram': {
-        'SCOPE': ['instagram_business_basic'],
-        'AUTH_PARAMS': {
-            'config_id': '1161924699948616',
-        },
-    }
 }
 
 AUTH_PASSWORD_VALIDATORS = [
