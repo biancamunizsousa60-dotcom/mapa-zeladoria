@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% load socialaccount %}
+
+{% block content %}
+<div class="row justify-content-center my-4">
+    <div class="col-md-6 col-lg-5">
+        <div class="card shadow-sm border-0 rounded-3">
+            <div class="card-body p-4 p-md-5">
+                <div class="text-center mb-4">
+                    <i class="bi bi-geo-alt-fill text-danger fs-1"></i>
+                    <h3 class="fw-bold mt-2">Entrar no Mapa</h3>
+                    <p class="text-muted small">Colabore com a zeladoria e o resgate animal da sua cidade.</p>
+                </div>
+
+                <!-- Botões de Login Social (Google e Facebook) -->
+                {% get_providers as socialaccount_providers %}
+                {% if socialaccount_providers %}
+                    <div class="d-grid gap-2 mb-3">
+                        {% for provider in socialaccount_providers %}
+                            {% if provider.id == "google" %}
+                                <a href="{% provider_login_url 'google' %}" class="btn btn-outline-danger fw-bold">
+                                    <i class="bi bi-google me-2"></i> Continuar com Google
+                                </a>
+                            {% elif provider.id == "facebook" %}
+                                <a href="{% provider_login_url 'facebook' %}" class="btn btn-primary fw-bold">
+                                    <i class="bi bi-facebook me-2"></i> Continuar com Facebook
+                                </a>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                    <div class="text-center text-muted small my-3">
+                        <span>ou entre com seu usuário e senha</span>
+                    </div>
+                {% endif %}
+
+                <!-- Formulário de Login Tradicional -->
+                <form method="post" action="{% url 'account_login' %}">
+                    {% csrf_token %}
+
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger small py-2">
+                            {% for error in form.non_field_errors %}
+                                {{ error }}
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+
+                    <div class="mb-3">
+                        <label for="id_login" class="form-label fw-bold small">Usuário ou E-mail</label>
+                        <input type="text" name="login" id="id_login" class="form-control form-control-lg" placeholder="Digite seu usuário ou e-mail" required autofocus>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <label for="id_password" class="form-label fw-bold small mb-0">Senha</label>
+                            <a href="{% url 'account_reset_password' %}" class="small text-decoration-none">Esqueceu sua senha?</a>
+                        </div>
+                        <input type="password" name="password" id="id_password" class="form-control form-control-lg mt-1" placeholder="••••••••" required>
+                    </div>
+
+                    <div class="form-check mb-4">
+                        <input type="checkbox" name="remember" id="id_remember" class="form-check-input">
+                        <label for="id_remember" class="form-check-label small text-muted">Manter conectado</label>
+                    </div>
+
+                    {% if redirect_field_value %}
+                        <input type="hidden" name="{{ redirect_field_name }}" value="{{ redirect_field_value }}" />
+                    {% endif %}
+
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-dark btn-lg fw-bold">Entrar</button>
+                    </div>
+                </form>
+
+                <hr class="my-4">
+                <p class="text-center small mb-0">
+                    Ainda não tem conta? 
+                    <a href="{% url 'account_signup' %}" class="fw-bold text-decoration-none">Cadastre-se gratuitamente</a>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

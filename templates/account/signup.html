@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% load socialaccount %}
+
+{% block content %}
+<div class="row justify-content-center my-4">
+    <div class="col-md-6 col-lg-5">
+        <div class="card shadow-sm border-0 rounded-3">
+            <div class="card-body p-4 p-md-5">
+                <div class="text-center mb-4">
+                    <i class="bi bi-person-plus-fill text-success fs-1"></i>
+                    <h3 class="fw-bold mt-2">Criar Conta</h3>
+                    <p class="text-muted small">Junte-se à rede de voluntários e moradores.</p>
+                </div>
+
+                {% get_providers as socialaccount_providers %}
+                {% if socialaccount_providers %}
+                    <div class="d-grid gap-2 mb-3">
+                        {% for provider in socialaccount_providers %}
+                            {% if provider.id == "google" %}
+                                <a href="{% provider_login_url 'google' %}" class="btn btn-outline-danger fw-bold">
+                                    <i class="bi bi-google me-2"></i> Cadastrar com Google
+                                </a>
+                            {% elif provider.id == "facebook" %}
+                                <a href="{% provider_login_url 'facebook' %}" class="btn btn-primary fw-bold">
+                                    <i class="bi bi-facebook me-2"></i> Cadastrar com Facebook
+                                </a>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                    <div class="text-center text-muted small my-3">
+                        <span>ou preencha os dados abaixo</span>
+                    </div>
+                {% endif %}
+
+                <form method="post" action="{% url 'account_signup' %}">
+                    {% csrf_token %}
+
+                    {% if form.errors %}
+                        <div class="alert alert-danger small py-2">
+                            {% for field in form %}
+                                {% for error in field.errors %}
+                                    <div><strong>{{ field.label }}:</strong> {{ error }}</div>
+                                {% endfor %}
+                            {% endfor %}
+                            {% for error in form.non_field_errors %}
+                                <div>{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+
+                    <div class="mb-3">
+                        <label for="id_username" class="form-label fw-bold small">Nome de usuário (@)</label>
+                        <input type="text" name="username" id="id_username" class="form-control" placeholder="ex: biancamuniz" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="id_email" class="form-label fw-bold small">E-mail (opcional)</label>
+                        <input type="email" name="email" id="id_email" class="form-control" placeholder="seuemail@exemplo.com">
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="id_password1" class="form-label fw-bold small">Senha</label>
+                        <input type="password" name="password1" id="id_password1" class="form-control" placeholder="Crie uma senha" required>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="id_password2" class="form-label fw-bold small">Confirmar Senha</label>
+                        <input type="password" name="password2" id="id_password2" class="form-control" placeholder="Repita a senha" required>
+                    </div>
+
+                    {% if redirect_field_value %}
+                        <input type="hidden" name="{{ redirect_field_name }}" value="{{ redirect_field_value }}" />
+                    {% endif %}
+
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-success btn-lg fw-bold">Criar minha conta</button>
+                    </div>
+                </form>
+
+                <hr class="my-4">
+                <p class="text-center small mb-0">
+                    Já possui uma conta? 
+                    <a href="{% url 'account_login' %}" class="fw-bold text-decoration-none">Entrar agora</a>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
