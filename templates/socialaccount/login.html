@@ -9,6 +9,8 @@
                     <i class="bi bi-google text-danger fs-1"></i>
                 {% elif provider.id == "facebook" %}
                     <i class="bi bi-facebook text-primary fs-1"></i>
+                {% elif provider.id == "instagram" %}
+                    <i class="bi bi-instagram text-danger fs-1"></i>
                 {% else %}
                     <i class="bi bi-shield-lock-fill text-dark fs-1"></i>
                 {% endif %}
@@ -21,7 +23,7 @@
                 <form method="post">
                     {% csrf_token %}
                     <div class="d-grid gap-2">
-                        <button type="submit" class="btn {% if provider.id == 'google' %}btn-danger{% elif provider.id == 'facebook' %}btn-primary{% else %}btn-dark{% endif %} btn-lg fw-bold">
+                        <button type="submit" class="btn {% if provider.id == 'google' %}btn-danger{% elif provider.id == 'facebook' %}btn-primary{% else %}btn-dark{% endif %} btn-lg fw-bold" {% if provider.id == 'instagram' %}style="background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%); border: none;"{% endif %}>
                             Continuar para {{ provider.name }}
                         </button>
                         <a href="{% url 'account_login' %}" class="btn btn-outline-secondary btn-sm mt-2">

@@ -26,12 +26,13 @@ INSTALLED_APPS = [
     # App principal
     'ocorrencias',
 
-    # Autenticação Social (Google, Facebook/Instagram)
+    # Autenticação Social (Google, Facebook, Instagram)
     'allauth',
     'allauth.account',
     'allauth.socialaccount',
     'allauth.socialaccount.providers.google',
     'allauth.socialaccount.providers.facebook',
+    'allauth.socialaccount.providers.instagram',
 ]
 
 SITE_ID = 1
@@ -94,6 +95,9 @@ SOCIALACCOUNT_PROVIDERS = {
         'METHOD': 'oauth2',
         'SCOPE': ['email', 'public_profile'],
         'FIELDS': ['id', 'email', 'name', 'first_name', 'last_name'],
+    },
+    'instagram': {
+        'SCOPE': ['instagram_business_basic'],
     }
 }
 
