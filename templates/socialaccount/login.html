@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center my-5">
+    <div class="col-md-6 col-lg-5">
+        <div class="card shadow-sm border-0 rounded-3">
+            <div class="card-body p-4 p-md-5 text-center">
+                {% if provider.id == "google" %}
+                    <i class="bi bi-google text-danger fs-1"></i>
+                {% elif provider.id == "facebook" %}
+                    <i class="bi bi-facebook text-primary fs-1"></i>
+                {% else %}
+                    <i class="bi bi-shield-lock-fill text-dark fs-1"></i>
+                {% endif %}
+
+                <h3 class="fw-bold mt-3">Conectar com {{ provider.name }}</h3>
+                <p class="text-muted small mb-4">
+                    Você está prestes a acessar o <strong>Mapa Colaborativo</strong> utilizando sua conta <strong>{{ provider.name }}</strong>.
+                </p>
+
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn {% if provider.id == 'google' %}btn-danger{% elif provider.id == 'facebook' %}btn-primary{% else %}btn-dark{% endif %} btn-lg fw-bold">
+                            Continuar para {{ provider.name }}
+                        </button>
+                        <a href="{% url 'account_login' %}" class="btn btn-outline-secondary btn-sm mt-2">
+                            Voltar
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
