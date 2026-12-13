@@ -21,12 +21,8 @@
                                     <i class="bi bi-google me-2"></i> Cadastrar com Google
                                 </a>
                             {% elif provider.id == "facebook" %}
-                                <a href="{% provider_login_url 'facebook' %}" class="btn btn-primary fw-bold">
-                                    <i class="bi bi-facebook me-2"></i> Cadastrar com Facebook
-                                </a>
-                            {% elif provider.id == "instagram" %}
-                                <a href="{% provider_login_url 'instagram' %}" class="btn btn-dark fw-bold" style="background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%); border: none;">
-                                    <i class="bi bi-instagram me-2"></i> Cadastrar com Instagram
+                                <a href="{% provider_login_url 'facebook' %}" class="btn btn-dark fw-bold" style="background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%); border: none;">
+                                    <i class="bi bi-instagram me-2"></i> Cadastrar com Instagram / Meta
                                 </a>
                             {% endif %}
                         {% endfor %}

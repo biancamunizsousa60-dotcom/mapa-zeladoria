@@ -12,7 +12,7 @@
                     <p class="text-muted small">Colabore com a zeladoria e o resgate animal da sua cidade.</p>
                 </div>
 
-                <!-- Botões de Login Social (Google, Facebook e Instagram) -->
+                <!-- Botões de Login Social (Google e Instagram / Meta) -->
                 {% get_providers as socialaccount_providers %}
                 {% if socialaccount_providers %}
                     <div class="d-grid gap-2 mb-3">
@@ -22,12 +22,8 @@
                                     <i class="bi bi-google me-2"></i> Continuar com Google
                                 </a>
                             {% elif provider.id == "facebook" %}
-                                <a href="{% provider_login_url 'facebook' %}" class="btn btn-primary fw-bold">
-                                    <i class="bi bi-facebook me-2"></i> Continuar com Facebook
-                                </a>
-                            {% elif provider.id == "instagram" %}
-                                <a href="{% provider_login_url 'instagram' %}" class="btn btn-dark fw-bold" style="background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%); border: none;">
-                                    <i class="bi bi-instagram me-2"></i> Continuar com Instagram
+                                <a href="{% provider_login_url 'facebook' %}" class="btn btn-dark fw-bold" style="background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%); border: none;">
+                                    <i class="bi bi-instagram me-2"></i> Continuar com Instagram / Meta
                                 </a>
                             {% endif %}
                         {% endfor %}
