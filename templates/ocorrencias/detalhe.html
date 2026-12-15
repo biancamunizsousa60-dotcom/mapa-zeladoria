@@ -17,11 +17,10 @@
     <div class="col-lg-7">
         <div class="card shadow-sm {% if ocorrencia.status == 'RESOLVIDO' %}moldura-resolvido{% else %}moldura-pendente{% endif %}">
             
-            <!-- Carrossel se houver mais de 1 foto, ou imagem única -->
             {% if ocorrencia.fotos_lista|length > 1 %}
                 <div id="carrosselFotos" class="carousel slide" data-bs-ride="carousel">
                     <div class="carousel-inner">
-                        {% for foto_url in ocorrencia.fotos_lista %}
+                        {% for foto_url in ocorrencia.fotos_otimizadas_lista %}
                             <div class="carousel-item {% if forloop.first %}active{% endif %}">
                                 <img src="{{ foto_url }}" class="d-block w-100 rounded-top" style="max-height: 450px; object-fit: cover;" alt="{{ ocorrencia.titulo }}">
                             </div>
@@ -37,7 +36,7 @@
                     </button>
                 </div>
             {% else %}
-                <img src="{{ ocorrencia.foto.url }}" class="img-fluid rounded-top" style="max-height: 450px; width: 100%; object-fit: cover;" alt="{{ ocorrencia.titulo }}">
+                <img src="{{ ocorrencia.fotos_otimizadas_lista.0|default:ocorrencia.foto.url }}" class="img-fluid rounded-top" style="max-height: 450px; width: 100%; object-fit: cover;" alt="{{ ocorrencia.titulo }}">
             {% endif %}
             
             <div class="card-body">
@@ -68,7 +67,6 @@
                     <p class="mb-0">{{ ocorrencia.descricao }}</p>
                 </div>
 
-                <!-- Autor e Co-responsáveis -->
                 <div class="mb-3">
                     <p class="mb-1">
                         <strong>Postado por:</strong> 
@@ -90,7 +88,6 @@
                     </p>
                 </div>
 
-                <!-- Botões de Ação -->
                 <div class="d-flex flex-wrap gap-2 pt-2 border-top">
                     <button type="button" class="btn btn-sm fw-bold text-white"
                             style="background: linear-gradient(45deg, #f09433 0%, #dc2743 50%, #bc1888 100%);"
@@ -125,7 +122,6 @@
 
     <!-- Coluna da Direita: Localização Exata no Mapa + Comentários -->
     <div class="col-lg-5">
-        <!-- Mapa da Ocorrência -->
         <div class="card shadow-sm mb-4">
             <div class="card-header bg-white d-flex justify-content-between align-items-center">
                 <h6 class="mb-0 fw-bold"><i class="bi bi-pin-map-fill text-danger"></i> Localização Exata</h6>
@@ -138,7 +134,6 @@
             </div>
         </div>
 
-        <!-- Seção de Comentários -->
         <div class="card shadow-sm">
             <div class="card-header bg-white">
                 <h6 class="mb-0 fw-bold"><i class="bi bi-chat-dots-fill text-primary"></i> Comentários e Atualizações ({{ ocorrencia.comentarios.count }})</h6>
@@ -200,12 +195,11 @@
                     </div>
                 </div>
 
-                <!-- Pré-visualização da Arte (1080x1920 escalonado) -->
                 <div class="d-flex justify-content-center mb-2">
-                    <canvas id="canvas-story" width="1080" height="1920"
-                            style="width: 270px; height: 480px; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.3); background: #26292c;"></canvas>
+                    <canvas id="canvas-story" width="720" height="1280"
+                            style="width: 250px; height: 444px; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.3); background: #26292c;"></canvas>
                 </div>
-                <p id="status-geracao-story" class="small text-muted mb-0">Montando arte em alta resolução...</p>
+                <p id="status-geracao-story" class="small text-muted mb-0">Montando arte...</p>
             </div>
             <div class="modal-footer d-flex flex-column gap-2">
                 <button type="button" id="btn-compartilhar-nativo" class="btn btn-success w-100 fw-bold">
@@ -264,416 +258,174 @@
 
 {% block scripts %}
 <script>
-    document.addEventListener("DOMContentLoaded", function() {
-        var lat = parseFloat("{{ ocorrencia.latitude|stringformat:'f' }}");
-        var lng = parseFloat("{{ ocorrencia.longitude|stringformat:'f' }}");
+document.addEventListener("DOMContentLoaded", function() {
+    var lat = parseFloat("{{ ocorrencia.latitude|stringformat:'f' }}");
+    var lng = parseFloat("{{ ocorrencia.longitude|stringformat:'f' }}");
 
-        var ruas = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-            maxNativeZoom: 17,
-            maxZoom: 20,
-            attribution: 'Tiles &copy; Esri'
-        });
-
-        var satelite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-            maxNativeZoom: 17,
-            maxZoom: 20,
-            attribution: 'Tiles &copy; Esri'
-        });
-
-        var map = L.map('mapa-detalhe', {
-            center: [lat, lng],
-            zoom: 16,
-            layers: [ruas]
-        });
-
-        L.control.layers({
-            "Mapa de Ruas": ruas,
-            "Visão Satélite": satelite
-        }).addTo(map);
-
-        setTimeout(function() {
-            map.invalidateSize();
-        }, 300);
-
-        var corMarcador = "{% if ocorrencia.status == 'RESOLVIDO' %}green{% else %}red{% endif %}";
-        var markerHtml = `<div style="background-color:${corMarcador}; width:22px; height:22px; border-radius:50%; border:3px solid white; box-shadow: 0 0 6px #000;"></div>`;
-        var customIcon = L.divIcon({ html: markerHtml, className: '' });
-
-        L.marker([lat, lng], {icon: customIcon})
-            .addTo(map)
-            .bindPopup("<strong>{{ ocorrencia.titulo|escapejs }}</strong><br>{{ ocorrencia.endereco_referencia|escapejs }}")
-            .openPopup();
-
-        // =========================================================================
-        // GERADOR DE ARTE PARA STORIES DO INSTAGRAM (1080 x 1920)
-        // =========================================================================
-        var fotosUrls = [
-            {% for foto_url in ocorrencia.fotos_lista %}
-                "{{ foto_url }}"{% if not forloop.last %},{% endif %}
-            {% endfor %}
-        ];
-
-        var dadosOcorrencia = {
-            titulo: "{{ ocorrencia.titulo|escapejs }}",
-            categoria: "{{ ocorrencia.get_categoria_display|escapejs }}",
-            urgencia: "{{ ocorrencia.get_urgencia_display|escapejs }}",
-            status: "{{ ocorrencia.status|escapejs }}",
-            statusTexto: "{% if ocorrencia.status == 'RESOLVIDO' %}RESOLVIDO{% else %}NÃO RESOLVIDO{% endif %}",
-            data: "{{ ocorrencia.criado_em|date:'d/m/Y H:i' }}",
-            local: "{{ ocorrencia.endereco_referencia|escapejs }}",
-            descricao: "{{ ocorrencia.descricao|escapejs }}",
-            linkPagina: window.location.href
-        };
-
-        var canvas = document.getElementById('canvas-story');
-        var ctx = canvas.getContext('2d');
-        var imagensCarregadas = [];
-        var imagensProntas = false;
-
-        function carregarImagem(url) {
-            return new Promise(function(resolve) {
-                var img = new Image();
-                img.crossOrigin = "anonymous";
-                img.onload = function() { resolve(img); };
-                img.onerror = function() { resolve(null); };
-                img.src = url;
-            });
-        }
-
-        function desenharImagemCover(img, x, y, w, h) {
-            if (!img) {
-                ctx.fillStyle = "#3a3f44";
-                ctx.fillRect(x, y, w, h);
-                return;
-            }
-            var imgRatio = img.width / img.height;
-            var boxRatio = w / h;
-            var sx, sy, sw, sh;
-            if (imgRatio > boxRatio) {
-                sh = img.height;
-                sw = img.height * boxRatio;
-                sx = (img.width - sw) / 2;
-                sy = 0;
-            } else {
-                sw = img.width;
-                sh = img.width / boxRatio;
-                sx = 0;
-                sy = (img.height - sh) / 2;
-            }
-            ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
-        }
-
-        function retanguloArredondado(x, y, w, h, r, fill, stroke, lineWidth) {
-            ctx.beginPath();
-            ctx.moveTo(x + r, y);
-            ctx.lineTo(x + w - r, y);
-            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-            ctx.lineTo(x + w, y + h - r);
-            ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-            ctx.lineTo(x + r, y + h);
-            ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-            ctx.lineTo(x, y + r);
-            ctx.quadraticCurveTo(x, y, x + r, y);
-            ctx.closePath();
-            if (fill) {
-                ctx.fillStyle = fill;
-                ctx.fill();
-            }
-            if (stroke) {
-                ctx.strokeStyle = stroke;
-                ctx.lineWidth = lineWidth || 4;
-                ctx.stroke();
-            }
-        }
-
-        function quebrarLinhas(texto, maxLargura, maxLinhas) {
-            var palavras = texto.split(/\s+/);
-            var linhas = [];
-            var linhaAtual = "";
-
-            for (var i = 0; i < palavras.length; i++) {
-                var teste = linhaAtual ? linhaAtual + " " + palavras[i] : palavras[i];
-                if (ctx.measureText(teste).width > maxLargura && linhaAtual) {
-                    linhas.push(linhaAtual);
-                    linhaAtual = palavras[i];
-                    if (linhas.length >= maxLinhas) break;
-                } else {
-                    linhaAtual = teste;
-                }
-            }
-            if (linhaAtual && linhas.length < maxLinhas) {
-                linhas.push(linhaAtual);
-            }
-            if (linhas.length === maxLinhas && palavras.join(" ").length > linhas.join(" ").length) {
-                linhas[maxLinhas - 1] = linhas[maxLinhas - 1].replace(/.{0,3}$/, "...");
-            }
-            return linhas;
-        }
-
-        function desenharStory() {
-            var W = 1080;
-            var H = 1920;
-            var textoResponsavel = (document.getElementById('input-marcar-responsavel').value || "").trim();
-
-            ctx.fillStyle = "#26292c";
-            ctx.fillRect(0, 0, W, H);
-
-            var faixaLargura = 68;
-            ctx.save();
-            ctx.beginPath();
-            ctx.rect(0, 0, faixaLargura, H);
-            ctx.clip();
-            ctx.fillStyle = "#f5c542";
-            ctx.fillRect(0, 0, faixaLargura, H);
-            ctx.fillStyle = "#141414";
-            for (var y = -100; y < H + 100; y += 72) {
-                ctx.beginPath();
-                ctx.moveTo(0, y);
-                ctx.lineTo(faixaLargura, y + 36);
-                ctx.lineTo(faixaLargura, y + 72);
-                ctx.lineTo(0, y + 36);
-                ctx.closePath();
-                ctx.fill();
-            }
-            ctx.restore();
-
-            ctx.save();
-            ctx.beginPath();
-            ctx.rect(W - faixaLargura, 0, faixaLargura, H);
-            ctx.clip();
-            ctx.fillStyle = "#f5c542";
-            ctx.fillRect(W - faixaLargura, 0, faixaLargura, H);
-            ctx.fillStyle = "#141414";
-            for (var y2 = -100; y2 < H + 100; y2 += 72) {
-                ctx.beginPath();
-                ctx.moveTo(W - faixaLargura, y2);
-                ctx.lineTo(W, y2 + 36);
-                ctx.lineTo(W, y2 + 72);
-                ctx.lineTo(W - faixaLargura, y2 + 36);
-                ctx.closePath();
-                ctx.fill();
-            }
-            ctx.restore();
-
-            var cxPin = 235;
-            var cyPin = 105;
-            ctx.fillStyle = "#e63946";
-            ctx.beginPath();
-            ctx.arc(cxPin, cyPin - 8, 22, Math.PI, 0, false);
-            ctx.lineTo(cxPin, cyPin + 28);
-            ctx.closePath();
-            ctx.fill();
-            ctx.fillStyle = "#26292c";
-            ctx.beginPath();
-            ctx.arc(cxPin, cyPin - 8, 8, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.fillStyle = "#ffffff";
-            ctx.font = "bold 58px sans-serif";
-            ctx.textAlign = "left";
-            ctx.fillText("Mapa Colaborativo", 278, 122);
-
-            var galX = 110;
-            var galY = 185;
-            var galW = W - 220;
-            var galH = 650;
-
-            if (imagensCarregadas.length <= 1) {
-                ctx.fillStyle = "#000000";
-                ctx.fillRect(galX - 10, galY - 10, galW + 20, galH + 20);
-                desenharImagemCover(imagensCarregadas[0], galX, galY, galW, galH);
-            } else {
-                var mainW = 540;
-                var sideW = 295;
-                var sideX = galX + mainW + 25;
-
-                ctx.fillStyle = "#000000";
-                ctx.fillRect(galX - 8, galY - 8, mainW + 16, galH + 16);
-                desenharImagemCover(imagensCarregadas[0], galX, galY, mainW, galH);
-
-                if (imagensCarregadas.length === 2) {
-                    ctx.fillStyle = "#000000";
-                    ctx.fillRect(sideX - 8, galY - 8, sideW + 16, galH + 16);
-                    desenharImagemCover(imagensCarregadas[1], sideX, galY, sideW, galH);
-                } else {
-                    var miniH = (galH - 24) / 2;
-                    ctx.fillStyle = "#000000";
-                    ctx.fillRect(sideX - 8, galY - 8, sideW + 16, miniH + 16);
-                    desenharImagemCover(imagensCarregadas[1], sideX, galY, sideW, miniH);
-
-                    ctx.fillStyle = "#000000";
-                    ctx.fillRect(sideX - 8, galY + miniH + 16, sideW + 16, miniH + 16);
-                    desenharImagemCover(imagensCarregadas[2], sideX, galY + miniH + 24, sideW, miniH);
-                }
-            }
-
-            ctx.save();
-            ctx.beginPath();
-            ctx.moveTo(730, 860);
-            ctx.bezierCurveTo(600, 960, 960, 1040, 840, 1180);
-            ctx.lineTo(1000, 1180);
-            ctx.bezierCurveTo(1050, 1030, 740, 950, 810, 860);
-            ctx.closePath();
-            ctx.fillStyle = "#495057";
-            ctx.fill();
-            ctx.strokeStyle = "#adb5bd";
-            ctx.lineWidth = 4;
-            ctx.stroke();
-
-            ctx.beginPath();
-            ctx.setLineDash([22, 18]);
-            ctx.moveTo(770, 865);
-            ctx.bezierCurveTo(670, 955, 1005, 1035, 920, 1175);
-            ctx.strokeStyle = "#ffffff";
-            ctx.lineWidth = 5;
-            ctx.stroke();
-            ctx.restore();
-
-            retanguloArredondado(92, 915, 620, 175, 14, "#0d0e10", null);
-            ctx.fillStyle = "#ffffff";
-            ctx.font = "bold 36px sans-serif";
-            ctx.textAlign = "center";
-            ctx.fillText("Denuncie você também:", 402, 980);
-
-            ctx.fillStyle = "#e63946";
-            ctx.font = "bold 34px sans-serif";
-            ctx.fillText("mapa-zeladoria.onrender.com", 402, 1042);
-
-            var cardX = 110;
-            var cardY = 1140;
-            var cardW = W - 220;
-            var cardH = 490;
-            retanguloArredondado(cardX, cardY, cardW, cardH, 20, "#ffffff", null);
-
-            var corStatus = dadosOcorrencia.status === "RESOLVIDO" ? "#198754" : "#dc3545";
-            retanguloArredondado(cardX + 35, cardY + 30, 290, 52, 10, corStatus, null);
-            ctx.fillStyle = "#ffffff";
-            ctx.font = "bold 26px sans-serif";
-            ctx.textAlign = "center";
-            ctx.fillText(dadosOcorrencia.statusTexto, cardX + 180, cardY + 65);
-
-            retanguloArredondado(cardX + cardW - 315, cardY + 30, 280, 52, 10, "#212529", null);
-            ctx.fillStyle = "#ffffff";
-            ctx.font = "bold 24px sans-serif";
-            ctx.fillText("Urgência: " + dadosOcorrencia.urgencia, cardX + cardW - 175, cardY + 64);
-
-            retanguloArredondado(cardX + 35, cardY + 102, 460, 46, 10, "#6c757d", null);
-            ctx.fillStyle = "#ffffff";
-            ctx.font = "bold 23px sans-serif";
-            ctx.textAlign = "left";
-            var catCurta = dadosOcorrencia.categoria.length > 34 ? dadosOcorrencia.categoria.substring(0, 34) + "..." : dadosOcorrencia.categoria;
-            ctx.fillText(catCurta, cardX + 52, cardY + 133);
-
-            ctx.fillStyle = "#141414";
-            ctx.font = "bold 42px sans-serif";
-            var tituloLinhas = quebrarLinhas(dadosOcorrencia.titulo, cardW - 70, 1);
-            ctx.fillText(tituloLinhas[0] || "", cardX + 35, cardY + 205);
-
-            ctx.fillStyle = "#6c757d";
-            ctx.font = "28px sans-serif";
-            ctx.fillText("📅 " + dadosOcorrencia.data, cardX + 35, cardY + 255);
-
-            ctx.fillStyle = "#dc3545";
-            ctx.font = "bold 29px sans-serif";
-            var localTexto = "📍 Local: " + dadosOcorrencia.local;
-            var localLinhas = quebrarLinhas(localTexto, cardW - 70, 2);
-            ctx.fillText(localLinhas[0] || "", cardX + 35, cardY + 310);
-            if (localLinhas[1]) {
-                ctx.fillText(localLinhas[1], cardX + 35, cardY + 346);
-            }
-
-            ctx.fillStyle = "#343a40";
-            ctx.font = "28px sans-serif";
-            var yDesc = localLinhas[1] ? cardY + 402 : cardY + 375;
-            var descLinhas = quebrarLinhas(dadosOcorrencia.descricao, cardW - 70, 2);
-            ctx.fillText(descLinhas[0] || "", cardX + 35, yDesc);
-            if (descLinhas[1]) {
-                ctx.fillText(descLinhas[1], cardX + 35, yDesc + 36);
-            }
-
-            ctx.fillStyle = "#ffffff";
-            ctx.font = "36px sans-serif";
-            ctx.textAlign = "left";
-            ctx.fillText("Nos siga também:", 92, 1715);
-
-            retanguloArredondado(85, 1742, 430, 95, 22, "#0d0e10", null);
-            ctx.fillStyle = "#ffffff";
-            ctx.font = "bold 32px sans-serif";
-            ctx.textAlign = "center";
-            ctx.fillText("@mapa_colaborativo", 300, 1800);
-
-            ctx.fillStyle = "#ffffff";
-            ctx.font = "33px sans-serif";
-            ctx.textAlign = "left";
-            ctx.fillText("Marque alguém para ajudar:", 555, 1715);
-
-            retanguloArredondado(555, 1742, 440, 95, 22, "#6c757d", null);
-            if (textoResponsavel) {
-                var arrobaFormatado = textoResponsavel.startsWith("@") ? textoResponsavel : "@" + textoResponsavel;
-                ctx.fillStyle = "#ffffff";
-                ctx.font = "bold 30px sans-serif";
-                ctx.textAlign = "center";
-                ctx.fillText(arrobaFormatado, 775, 1800);
-            }
-        }
-
-        var modalStory = document.getElementById('modalStoryInstagram');
-        modalStory.addEventListener('shown.bs.modal', async function() {
-            var statusEl = document.getElementById('status-geracao-story');
-            if (!imagensProntas) {
-                statusEl.textContent = "Carregando fotos da ocorrência...";
-                imagensCarregadas = await Promise.all(fotosUrls.map(carregarImagem));
-                imagensProntas = true;
-            }
-            desenharStory();
-            statusEl.textContent = "Pronto! Compartilhe direto ou baixe a imagem.";
-        });
-
-        document.getElementById('input-marcar-responsavel').addEventListener('input', function() {
-            if (imagensProntas) desenharStory();
-        });
-
-        document.getElementById('btn-baixar-story').addEventListener('click', function() {
-            var link = document.createElement('a');
-            link.download = 'story-mapa-colaborativo-{{ ocorrencia.id }}.png';
-            link.href = canvas.toDataURL('image/png');
-            link.click();
-        });
-
-        document.getElementById('btn-copiar-link-story').addEventListener('click', function() {
-            navigator.clipboard.writeText(dadosOcorrencia.linkPagina).then(function() {
-                alert("Link da ocorrência copiado! Cole no adesivo de Link do seu Story.");
-            });
-        });
-
-        document.getElementById('btn-compartilhar-nativo').addEventListener('click', function() {
-            if (navigator.clipboard) {
-                navigator.clipboard.writeText(dadosOcorrencia.linkPagina).catch(function() {});
-            }
-
-            canvas.toBlob(async function(blob) {
-                if (!blob) return;
-                var arquivo = new File([blob], 'story-mapa-colaborativo.png', { type: 'image/png' });
-
-                if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
-                    try {
-                        await navigator.share({
-                            files: [arquivo],
-                            title: dadosOcorrencia.titulo,
-                            text: "Veja esta ocorrência no Mapa Colaborativo: " + dadosOcorrencia.linkPagina
-                        });
-                    } catch (err) {
-                        console.log("Compartilhamento cancelado:", err);
-                    }
-                } else {
-                    var link = document.createElement('a');
-                    link.download = 'story-mapa-colaborativo-{{ ocorrencia.id }}.png';
-                    link.href = canvas.toDataURL('image/png');
-                    link.click();
-                    alert("Imagem baixada e link copiado! No celular, o botão abre direto o Instagram Stories.");
-                }
-            }, 'image/png');
-        });
+    var ruas = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+        maxNativeZoom: 17, maxZoom: 20, attribution: 'Tiles &copy; Esri'
     });
-</script>
-{% endblock %}
+    var satelite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        maxNativeZoom: 17, maxZoom: 20, attribution: 'Tiles &copy; Esri'
+    });
+
+    var map = L.map('mapa-detalhe', { center: [lat, lng], zoom: 16, layers: [ruas] });
+    L.control.layers({ "Mapa de Ruas": ruas, "Visão Satélite": satelite }).addTo(map);
+    setTimeout(function() { map.invalidateSize(); }, 300);
+
+    var corMarcador = "{% if ocorrencia.status == 'RESOLVIDO' %}green{% else %}red{% endif %}";
+    var markerHtml = `<div style="background-color:${corMarcador}; width:22px; height:22px; border-radius:50%; border:3px solid white; box-shadow: 0 0 6px #000;"></div>`;
+    var customIcon = L.divIcon({ html: markerHtml, className: '' });
+
+    L.marker([lat, lng], {icon: customIcon})
+        .addTo(map)
+        .bindPopup("<strong>{{ ocorrencia.titulo|escapejs }}</strong><br>{{ ocorrencia.endereco_referencia|escapejs }}")
+        .openPopup();
+
+    // GERADOR DE ARTE PARA STORIES (720 x 1280)
+    var fotosUrls = [
+        {% for foto_url in ocorrencia.fotos_otimizadas_lista %}
+            "{{ foto_url }}"{% if not forloop.last %},{% endif %}
+        {% endfor %}
+    ];
+
+    var dadosOcorrencia = {
+        titulo: "{{ ocorrencia.titulo|escapejs }}",
+        categoria: "{{ ocorrencia.get_categoria_display|escapejs }}",
+        urgencia: "{{ ocorrencia.get_urgencia_display|escapejs }}",
+        status: "{{ ocorrencia.status|escapejs }}",
+        statusTexto: "{% if ocorrencia.status == 'RESOLVIDO' %}RESOLVIDO{% else %}NÃO RESOLVIDO{% endif %}",
+        data: "{{ ocorrencia.criado_em|date:'d/m/Y H:i' }}",
+        local: "{{ ocorrencia.endereco_referencia|escapejs }}",
+        descricao: "{{ ocorrencia.descricao|escapejs }}",
+        linkPagina: window.location.href
+    };
+
+    var canvas = document.getElementById('canvas-story');
+    var ctx = canvas.getContext('2d');
+    var imagensCarregadas = [];
+    var imagensProntas = false;
+
+    function carregarImagem(url) {
+        return new Promise(function(resolve) {
+            var img = new Image();
+            img.crossOrigin = "anonymous";
+            img.onload = function() { resolve(img); };
+            img.onerror = function() { resolve(null); };
+            img.src = url;
+        });
+    }
+
+    function desenharImagemCover(img, x, y, w, h) {
+        if (!img) { ctx.fillStyle = "#3a3f44"; ctx.fillRect(x, y, w, h); return; }
+        var imgRatio = img.width / img.height, boxRatio = w / h, sx, sy, sw, sh;
+        if (imgRatio > boxRatio) {
+            sh = img.height; sw = img.height * boxRatio; sx = (img.width - sw) / 2; sy = 0;
+        } else {
+            sw = img.width; sh = img.width / boxRatio; sx = 0; sy = (img.height - sh) / 2;
+        }
+        ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+    }
+
+    function retanguloArredondado(x, y, w, h, r, fill) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+    }
+
+    function quebrarLinhas(texto, maxLargura, maxLinhas) {
+        var palavras = texto.split(/\s+/), linhas = [], linhaAtual = "";
+        for (var i = 0; i < palavras.length; i++) {
+            var teste = linhaAtual ? linhaAtual + " " + palavras[i] : palavras[i];
+            if (ctx.measureText(teste).width > maxLargura && linhaAtual) {
+                linhas.push(linhaAtual);
+                linhaAtual = palavras[i];
+                if (linhas.length >= maxLinhas) break;
+            } else {
+                linhaAtual = teste;
+            }
+        }
+        if (linhaAtual && linhas.length < maxLinhas) linhas.push(linhaAtual);
+        if (linhas.length === maxLinhas && palavras.join(" ").length > linhas.join(" ").length) {
+            linhas[maxLinhas - 1] = linhas[maxLinhas - 1].replace(/.{0,3}\$/, "...");
+        }
+        return linhas;
+    }
+
+    function desenharStory() {
+        var W = 720, H = 1280;
+        var textoResponsavel = (document.getElementById('input-marcar-responsavel').value || "").trim();
+
+        ctx.fillStyle = "#26292c";
+        ctx.fillRect(0, 0, W, H);
+
+        [0, W - 45].forEach(function(fx) {
+            ctx.save(); ctx.beginPath(); ctx.rect(fx, 0, 45, H); ctx.clip();
+            ctx.fillStyle = "#f5c542"; ctx.fillRect(fx, 0, 45, H);
+            ctx.fillStyle = "#141414";
+            for (var y = -60; y < H + 60; y += 48) {
+                ctx.beginPath(); ctx.moveTo(fx, y); ctx.lineTo(fx + 45, y + 24); ctx.lineTo(fx + 45, y + 48); ctx.lineTo(fx, y + 24); ctx.fill();
+            }
+            ctx.restore();
+        });
+
+        ctx.fillStyle = "#e63946"; ctx.beginPath(); ctx.arc(156, 65, 15, Math.PI, 0); ctx.lineTo(156, 88); ctx.fill();
+        ctx.fillStyle = "#26292c"; ctx.beginPath(); ctx.arc(156, 65, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ffffff"; ctx.font = "bold 38px sans-serif"; ctx.textAlign = "left";
+        ctx.fillText("Mapa Colaborativo", 185, 81);
+
+        var gx = 73, gy = 123, gw = 574, gh = 433;
+        if (imagensCarregadas.length <= 1) {
+            ctx.fillStyle = "#000000"; ctx.fillRect(gx - 5, gy - 5, gw + 10, gh + 10);
+            desenharImagemCover(imagensCarregadas[0], gx, gy, gw, gh);
+        } else {
+            ctx.fillStyle = "#000000"; ctx.fillRect(gx - 5, gy - 5, 370, gh + 10);
+            desenharImagemCover(imagensCarregadas[0], gx, gy, 360, gh);
+            var sx = gx + 377, sw = 197;
+            if (imagensCarregadas.length === 2) {
+                ctx.fillRect(sx - 5, gy - 5, sw + 10, gh + 10);
+                desenharImagemCover(imagensCarregadas[1], sx, gy, sw, gh);
+            } else {
+                var mh = (gh - 16) / 2;
+                ctx.fillRect(sx - 5, gy - 5, sw + 10, mh + 10);
+                desenharImagemCover(imagensCarregadas[1], sx, gy, sw, mh);
+                ctx.fillRect(sx - 5, gy + mh + 11, sw + 10, mh + 10);
+                desenharImagemCover(imagensCarregadas[2], sx, gy + mh + 16, sw, mh);
+            }
+        }
+
+        retanguloArredondado(62, 610, 413, 116, 10, "#0d0e10");
+        ctx.fillStyle = "#ffffff"; ctx.font = "bold 24px sans-serif"; ctx.textAlign = "center";
+        ctx.fillText("Denuncie você também:", 268, 653);
+        ctx.fillStyle = "#e63946"; ctx.font = "bold 22px sans-serif";
+        ctx.fillText("mapa-zeladoria.onrender.com", 268, 695);
+
+        var cx = 73, cy = 760, cw = 574, ch = 326;
+        retanguloArredondado(cx, cy, cw, ch, 14, "#ffffff");
+        retanguloArredondado(cx + 23, cy + 20, 193, 35, 7, dadosOcorrencia.status === "RESOLVIDO" ? "#198754" : "#dc3545");
+        ctx.fillStyle = "#ffffff"; ctx.font = "bold 17px sans-serif";
+        ctx.fillText(dadosOcorrencia.statusTexto, cx + 120, cy + 43);
+
+        retanguloArredondado(cx + cw - 210, cy + 20, 187, 35, 7, "#212529");
+        ctx.font = "bold 16px sans-serif";
+        ctx.fillText("Urgência: " + dadosOcorrencia.urgencia, cx + cw - 116, cy + 42);
+
+        retanguloArredondado(cx + 23, cy + 68, 306, 31, 7, "#6c757d");
+        ctx.textAlign = "left"; ctx.font = "bold 15px sans-serif";
+        ctx.fillText(dadosOcorrencia.categoria.slice(0, 34), cx + 35, cy + 89);
+
+        ctx.fillStyle = "#141414"; ctx.font = "bold 28px sans-serif";
+        ctx.fillText(quebrarLinhas(dadosOcorrencia.titulo, cw - 46, 1)[0] || "", cx + 23, cy + 136);
+
+        ctx.fillStyle = "#6c757d"; ctx.font = "19px sans-serif";
+        ctx.fillText("📅 " + dadosOcorrencia.data, cx + 23, cy + 170

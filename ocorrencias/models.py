@@ -110,6 +110,14 @@ class Ocorrencia(models.Model):
     ultima_cobranca_mensal = models.DateTimeField(default=timezone.now)
     publicado_redes = models.BooleanField(default=False)
 
+    def fotos_otimizadas_lista(self):
+        otimizadas = []
+        for url in self.fotos_lista():
+            if '/upload/' in url:
+                url = url.replace('/upload/', '/upload/f_auto,q_auto,w_900/')
+            otimizadas.append(url)
+        return otimizadas
+
     class Meta:
         ordering = ['-criado_em']
 
