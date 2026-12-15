@@ -341,3 +341,10 @@ def buscar_enderecos(request):
         return JsonResponse(resultados, safe=False)
     except requests.RequestException:
         return JsonResponse([], safe=False)
+
+def sobre(request):
+    return render(request, 'ocorrencias/sobre.html')
+
+
+def privacidade(request):
+    return render(request, 'ocorrencias/privacidade.html')
