@@ -1,10 +1,15 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<div class="mb-3">
+<div class="mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
     <a href="{% url 'home' %}" class="btn btn-outline-secondary btn-sm">
         <i class="bi bi-arrow-left"></i> Voltar ao Mapa Geral
     </a>
+    <button type="button" id="btn-abrir-story" class="btn btn-sm fw-bold text-white shadow-sm"
+            style="background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);"
+            data-bs-toggle="modal" data-bs-target="#modalStoryInstagram">
+        <i class="bi bi-instagram me-1"></i> Gerar Arte para Stories
+    </button>
 </div>
 
 <div class="row g-4">
@@ -86,28 +91,34 @@
                 </div>
 
                 <!-- Botões de Ação -->
-                {% if user.is_authenticated %}
                 <div class="d-flex flex-wrap gap-2 pt-2 border-top">
-                    <a href="{% url 'assumir_corresponsabilidade' ocorrencia.id %}" class="btn btn-outline-primary btn-sm">
-                        <i class="bi bi-hand-thumbs-up"></i> 
-                        {% if user in ocorrencia.co_responsaveis.all %}
-                            Deixar de ser responsável
-                        {% else %}
-                            Também quero ajudar / Ser responsável
-                        {% endif %}
-                    </a>
-
-                    <button type="button" class="btn btn-warning btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalAlertarDetalhe">
-                        <i class="bi bi-megaphone-fill"></i> Alertar outro usuário
+                    <button type="button" class="btn btn-sm fw-bold text-white"
+                            style="background: linear-gradient(45deg, #f09433 0%, #dc2743 50%, #bc1888 100%);"
+                            data-bs-toggle="modal" data-bs-target="#modalStoryInstagram">
+                        <i class="bi bi-instagram"></i> Compartilhar nos Stories
                     </button>
 
-                    {% if user == ocorrencia.autor or user in ocorrencia.co_responsaveis.all %}
-                        <a href="{% url 'editar_ocorrencia' ocorrencia.id %}" class="btn btn-dark btn-sm fw-bold">
-                            <i class="bi bi-pencil-square"></i> Editar / Gerenciar Fotos
+                    {% if user.is_authenticated %}
+                        <a href="{% url 'assumir_corresponsabilidade' ocorrencia.id %}" class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-hand-thumbs-up"></i> 
+                            {% if user in ocorrencia.co_responsaveis.all %}
+                                Deixar de ser responsável
+                            {% else %}
+                                Também quero ajudar / Ser responsável
+                            {% endif %}
                         </a>
+
+                        <button type="button" class="btn btn-warning btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalAlertarDetalhe">
+                            <i class="bi bi-megaphone-fill"></i> Alertar outro usuário
+                        </button>
+
+                        {% if user == ocorrencia.autor or user in ocorrencia.co_responsaveis.all %}
+                            <a href="{% url 'editar_ocorrencia' ocorrencia.id %}" class="btn btn-dark btn-sm fw-bold">
+                                <i class="bi bi-pencil-square"></i> Editar / Gerenciar Fotos
+                            </a>
+                        {% endif %}
                     {% endif %}
                 </div>
-                {% endif %}
             </div>
         </div>
     </div>
@@ -163,6 +174,50 @@
                     {% empty %}
                         <p class="text-muted small text-center my-3">Nenhum comentário ainda. Seja o primeiro a comentar!</p>
                     {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Gerador de Arte para Stories do Instagram -->
+<div class="modal fade" id="modalStoryInstagram" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-instagram text-warning me-2"></i>Arte Pronta para Stories</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center bg-light">
+                <div class="mb-3 text-start">
+                    <label for="input-marcar-responsavel" class="form-label small fw-bold mb-1">
+                        Marcar responsável na arte (opcional):
+                    </label>
+                    <input type="text" id="input-marcar-responsavel" class="form-control form-control-sm"
+                           placeholder="Ex: @prefeituradevicosadoceara (ou deixe vazio para usar o sticker do Instagram)">
+                    <div class="form-text" style="font-size: 0.75rem;">
+                        Dica: se deixar em branco, o espaço fica livre para você usar a figurinha <b>@MENÇÃO</b> clicável direto no Instagram!
+                    </div>
+                </div>
+
+                <!-- Pré-visualização da Arte (1080x1920 escalonado) -->
+                <div class="d-flex justify-content-center mb-2">
+                    <canvas id="canvas-story" width="1080" height="1920"
+                            style="width: 270px; height: 480px; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.3); background: #26292c;"></canvas>
+                </div>
+                <p id="status-geracao-story" class="small text-muted mb-0">Montando arte em alta resolução...</p>
+            </div>
+            <div class="modal-footer d-flex flex-column gap-2">
+                <button type="button" id="btn-compartilhar-nativo" class="btn btn-success w-100 fw-bold">
+                    <i class="bi bi-share-fill me-1"></i> Compartilhar no Instagram / Celular
+                </button>
+                <div class="d-flex w-100 gap-2">
+                    <button type="button" id="btn-baixar-story" class="btn btn-dark btn-sm flex-grow-1 fw-bold">
+                        <i class="bi bi-download me-1"></i> Baixar Imagem (PNG)
+                    </button>
+                    <button type="button" id="btn-copiar-link-story" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-link-45deg"></i> Copiar Link
+                    </button>
                 </div>
             </div>
         </div>
@@ -248,6 +303,54 @@
             .addTo(map)
             .bindPopup("<strong>{{ ocorrencia.titulo|escapejs }}</strong><br>{{ ocorrencia.endereco_referencia|escapejs }}")
             .openPopup();
-    });
-</script>
-{% endblock %}
+
+        // =========================================================================
+        // GERADOR DE ARTE PARA STORIES DO INSTAGRAM (1080 x 1920)
+        // =========================================================================
+        var fotosUrls = [
+            {% for foto_url in ocorrencia.fotos_lista %}
+                "{{ foto_url }}"{% if not forloop.last %},{% endif %}
+            {% endfor %}
+        ];
+
+        var dadosOcorrencia = {
+            titulo: "{{ ocorrencia.titulo|escapejs }}",
+            categoria: "{{ ocorrencia.get_categoria_display|escapejs }}",
+            urgencia: "{{ ocorrencia.get_urgencia_display|escapejs }}",
+            status: "{{ ocorrencia.status|escapejs }}",
+            statusTexto: "{% if ocorrencia.status == 'RESOLVIDO' %}RESOLVIDO{% else %}NÃO RESOLVIDO{% endif %}",
+            data: "{{ ocorrencia.criado_em|date:'d/m/Y H:i' }}",
+            local: "{{ ocorrencia.endereco_referencia|escapejs }}",
+            descricao: "{{ ocorrencia.descricao|escapejs }}",
+            linkPagina: window.location.href
+        };
+
+        var canvas = document.getElementById('canvas-story');
+        var ctx = canvas.getContext('2d');
+        var imagensCarregadas = [];
+        var imagensProntas = false;
+
+        function carregarImagem(url) {
+            return new Promise(function(resolve) {
+                var img = new Image();
+                img.crossOrigin = "anonymous";
+                img.onload = function() { resolve(img); };
+                img.onerror = function() { resolve(null); };
+                img.src = url;
+            });
+        }
+
+        function desenharImagemCover(img, x, y, w, h) {
+            if (!img) {
+                ctx.fillStyle = "#3a3f44";
+                ctx.fillRect(x, y, w, h);
+                return;
+            }
+            var imgRatio = img.width / img.height;
+            var boxRatio = w / h;
+            var sx, sy, sw, sh;
+            if (imgRatio > boxRatio) {
+                sh = img.height;
+                sw = img.height * boxRatio;
+                sx = (img.width - sw) / 2;
+                sy =
