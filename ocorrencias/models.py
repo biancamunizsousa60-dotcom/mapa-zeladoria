@@ -67,6 +67,7 @@ class Ocorrencia(models.Model):
     CATEGORIA_CHOICES = [
         ('LIXO', 'Lixo / Entulho / Zeladoria'),
         ('ANIMAL', 'Animal Abandonado / Resgate'),
+        ('PISTA', 'Perigos na Pista / Buracos / Obstruções'),
     ]
 
     URGENCIA_CHOICES = [
