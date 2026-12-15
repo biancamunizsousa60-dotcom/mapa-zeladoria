@@ -2,65 +2,44 @@
 
 {% block content %}
 <div class="mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-    <a href="{% url 'home' %}" class="btn btn-outline-secondary btn-sm">
-        <i class="bi bi-arrow-left"></i> Voltar ao Mapa Geral
-    </a>
-    <button type="button" id="btn-abrir-story" class="btn btn-sm fw-bold text-white shadow-sm"
-            style="background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);"
-            data-bs-toggle="modal" data-bs-target="#modalStoryInstagram">
+    <a href="{% url 'home' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Voltar ao Mapa</a>
+    <button type="button" class="btn btn-sm fw-bold text-white shadow-sm" style="background: linear-gradient(45deg, #f09433, #dc2743, #bc1888);" data-bs-toggle="modal" data-bs-target="#modalStoryInstagram">
         <i class="bi bi-instagram me-1"></i> Gerar Arte para Stories
     </button>
 </div>
 
 <div class="row g-4">
-    <!-- Coluna da Esquerda: Galeria de Fotos e Informações -->
     <div class="col-lg-7">
         <div class="card shadow-sm {% if ocorrencia.status == 'RESOLVIDO' %}moldura-resolvido{% else %}moldura-pendente{% endif %}">
-            
             {% if ocorrencia.fotos_lista|length > 1 %}
                 <div id="carrosselFotos" class="carousel slide" data-bs-ride="carousel">
                     <div class="carousel-inner">
-                        {% for foto_url in ocorrencia.fotos_otimizadas_lista %}
+                        {% for foto_url in ocorrencia.fotos_lista %}
                             <div class="carousel-item {% if forloop.first %}active{% endif %}">
                                 <img src="{{ foto_url }}" class="d-block w-100 rounded-top" style="max-height: 450px; object-fit: cover;" alt="{{ ocorrencia.titulo }}">
                             </div>
                         {% endfor %}
                     </div>
-                    <button class="carousel-control-prev" type="button" data-bs-target="#carrosselFotos" data-bs-slide="prev">
-                        <span class="carousel-control-prev-icon bg-dark rounded-circle p-3" aria-hidden="true"></span>
-                        <span class="visually-hidden">Anterior</span>
-                    </button>
-                    <button class="carousel-control-next" type="button" data-bs-target="#carrosselFotos" data-bs-slide="next">
-                        <span class="carousel-control-next-icon bg-dark rounded-circle p-3" aria-hidden="true"></span>
-                        <span class="visually-hidden">Próxima</span>
-                    </button>
+                    <button class="carousel-control-prev" type="button" data-bs-target="#carrosselFotos" data-bs-slide="prev"><span class="carousel-control-prev-icon bg-dark rounded-circle p-3"></span></button>
+                    <button class="carousel-control-next" type="button" data-bs-target="#carrosselFotos" data-bs-slide="next"><span class="carousel-control-next-icon bg-dark rounded-circle p-3"></span></button>
                 </div>
             {% else %}
-                <img src="{{ ocorrencia.fotos_otimizadas_lista.0|default:ocorrencia.foto.url }}" class="img-fluid rounded-top" style="max-height: 450px; width: 100%; object-fit: cover;" alt="{{ ocorrencia.titulo }}">
+                <img src="{{ ocorrencia.foto.url }}" class="img-fluid rounded-top" style="max-height: 450px; width: 100%; object-fit: cover;" alt="{{ ocorrencia.titulo }}">
             {% endif %}
             
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
                     <div>
-                        {% if ocorrencia.status == 'RESOLVIDO' %}
-                            <span class="badge bg-success fs-6">RESOLVIDO</span>
-                        {% else %}
-                            <span class="badge bg-danger fs-6">NÃO RESOLVIDO</span>
-                        {% endif %}
+                        <span class="badge {% if ocorrencia.status == 'RESOLVIDO' %}bg-success{% else %}bg-danger{% endif %} fs-6">{% if ocorrencia.status == 'RESOLVIDO' %}RESOLVIDO{% else %}NÃO RESOLVIDO{% endif %}</span>
                         <span class="badge bg-dark fs-6">Urgência: {{ ocorrencia.get_urgencia_display }}</span>
                         <span class="badge bg-secondary fs-6">{{ ocorrencia.fotos_lista|length }} foto(s)</span>
                     </div>
-                    <span class="text-muted small">
-                        <i class="bi bi-calendar3"></i> {{ ocorrencia.criado_em|date:"d/m/Y H:i" }}
-                    </span>
+                    <span class="text-muted small"><i class="bi bi-calendar3"></i> {{ ocorrencia.criado_em|date:"d/m/Y H:i" }}</span>
                 </div>
 
                 <h3 class="fw-bold mb-2">{{ ocorrencia.titulo }}</h3>
                 <p class="badge bg-secondary mb-3">{{ ocorrencia.get_categoria_display }}</p>
-
-                <p class="fs-6 text-secondary mb-3">
-                    <i class="bi bi-geo-alt-fill text-danger"></i> <strong>Local:</strong> {{ ocorrencia.endereco_referencia }}
-                </p>
+                <p class="fs-6 text-secondary mb-3"><i class="bi bi-geo-alt-fill text-danger"></i> <strong>Local:</strong> {{ ocorrencia.endereco_referencia }}</p>
 
                 <div class="p-3 bg-light rounded border mb-3">
                     <h6 class="fw-bold mb-1">Descrição da situação:</h6>
@@ -68,51 +47,28 @@
                 </div>
 
                 <div class="mb-3">
-                    <p class="mb-1">
-                        <strong>Postado por:</strong> 
-                        <a href="{% url 'perfil_usuario' ocorrencia.autor.username %}" class="fw-bold text-decoration-none">
-                            @{{ ocorrencia.autor.username }}
-                        </a>
-                    </p>
+                    <p class="mb-1"><strong>Postado por:</strong> <a href="{% url 'perfil_usuario' ocorrencia.autor.username %}" class="fw-bold text-decoration-none">@{{ ocorrencia.autor.username }}</a></p>
                     <p class="mb-0">
                         <strong>Co-responsáveis:</strong>
-                        {% if ocorrencia.co_responsaveis.all %}
-                            {% for resp in ocorrencia.co_responsaveis.all %}
-                                <a href="{% url 'perfil_usuario' resp.username %}" class="badge bg-info text-dark text-decoration-none">
-                                    @{{ resp.username }}
-                                </a>
-                            {% endfor %}
-                        {% else %}
+                        {% for resp in ocorrencia.co_responsaveis.all %}
+                            <a href="{% url 'perfil_usuario' resp.username %}" class="badge bg-info text-dark text-decoration-none">@{{ resp.username }}</a>
+                        {% empty %}
                             <span class="text-muted">Ninguém ainda</span>
-                        {% endif %}
+                        {% endfor %}
                     </p>
                 </div>
 
                 <div class="d-flex flex-wrap gap-2 pt-2 border-top">
-                    <button type="button" class="btn btn-sm fw-bold text-white"
-                            style="background: linear-gradient(45deg, #f09433 0%, #dc2743 50%, #bc1888 100%);"
-                            data-bs-toggle="modal" data-bs-target="#modalStoryInstagram">
+                    <button type="button" class="btn btn-sm fw-bold text-white" style="background: linear-gradient(45deg, #f09433, #dc2743, #bc1888);" data-bs-toggle="modal" data-bs-target="#modalStoryInstagram">
                         <i class="bi bi-instagram"></i> Compartilhar nos Stories
                     </button>
-
                     {% if user.is_authenticated %}
                         <a href="{% url 'assumir_corresponsabilidade' ocorrencia.id %}" class="btn btn-outline-primary btn-sm">
-                            <i class="bi bi-hand-thumbs-up"></i> 
-                            {% if user in ocorrencia.co_responsaveis.all %}
-                                Deixar de ser responsável
-                            {% else %}
-                                Também quero ajudar / Ser responsável
-                            {% endif %}
+                            <i class="bi bi-hand-thumbs-up"></i> {% if user in ocorrencia.co_responsaveis.all %}Deixar de ser responsável{% else %}Também quero ajudar{% endif %}
                         </a>
-
-                        <button type="button" class="btn btn-warning btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalAlertarDetalhe">
-                            <i class="bi bi-megaphone-fill"></i> Alertar outro usuário
-                        </button>
-
+                        <button type="button" class="btn btn-warning btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalAlertarDetalhe"><i class="bi bi-megaphone-fill"></i> Alertar usuário</button>
                         {% if user == ocorrencia.autor or user in ocorrencia.co_responsaveis.all %}
-                            <a href="{% url 'editar_ocorrencia' ocorrencia.id %}" class="btn btn-dark btn-sm fw-bold">
-                                <i class="bi bi-pencil-square"></i> Editar / Gerenciar Fotos
-                            </a>
+                            <a href="{% url 'editar_ocorrencia' ocorrencia.id %}" class="btn btn-dark btn-sm fw-bold"><i class="bi bi-pencil-square"></i> Editar</a>
                         {% endif %}
                     {% endif %}
                 </div>
@@ -120,54 +76,39 @@
         </div>
     </div>
 
-    <!-- Coluna da Direita: Localização Exata no Mapa + Comentários -->
     <div class="col-lg-5">
         <div class="card shadow-sm mb-4">
             <div class="card-header bg-white d-flex justify-content-between align-items-center">
                 <h6 class="mb-0 fw-bold"><i class="bi bi-pin-map-fill text-danger"></i> Localização Exata</h6>
-                <a href="https://www.google.com/maps/search/?api=1&query={{ ocorrencia.latitude|stringformat:'f' }},{{ ocorrencia.longitude|stringformat:'f' }}" target="_blank" class="btn btn-outline-primary btn-sm">
-                    <i class="bi bi-compass"></i> Abrir no Google Maps
-                </a>
+                <a href="https://www.google.com/maps/search/?api=1&query={{ ocorrencia.latitude|stringformat:'f' }},{{ ocorrencia.longitude|stringformat:'f' }}" target="_blank" class="btn btn-outline-primary btn-sm"><i class="bi bi-compass"></i> Google Maps</a>
             </div>
-            <div class="card-body p-2">
-                <div id="mapa-detalhe" style="height: 280px; width: 100%; border-radius: 8px;"></div>
-            </div>
+            <div class="card-body p-2"><div id="mapa-detalhe" style="height: 280px; width: 100%; border-radius: 8px;"></div></div>
         </div>
 
         <div class="card shadow-sm">
-            <div class="card-header bg-white">
-                <h6 class="mb-0 fw-bold"><i class="bi bi-chat-dots-fill text-primary"></i> Comentários e Atualizações ({{ ocorrencia.comentarios.count }})</h6>
-            </div>
+            <div class="card-header bg-white"><h6 class="mb-0 fw-bold"><i class="bi bi-chat-dots-fill text-primary"></i> Comentários ({{ ocorrencia.comentarios.count }})</h6></div>
             <div class="card-body">
                 {% if user.is_authenticated %}
                     <form method="post" class="mb-4">
                         {% csrf_token %}
-                        <div class="mb-2">
-                            <textarea name="texto" class="form-control" rows="2" placeholder="Escreva um comentário, combine o resgate ou informe novidades..." required></textarea>
-                        </div>
-                        <button type="submit" class="btn btn-primary btn-sm fw-bold">
-                            <i class="bi bi-send"></i> Comentar
-                        </button>
+                        <textarea name="texto" class="form-control mb-2" rows="2" placeholder="Escreva um comentário..." required></textarea>
+                        <button type="submit" class="btn btn-primary btn-sm fw-bold"><i class="bi bi-send"></i> Comentar</button>
                     </form>
                 {% else %}
-                    <div class="alert alert-light border text-center small mb-3">
-                        <a href="{% url 'account_login' %}">Entre na sua conta</a> para comentar e ajudar neste caso.
-                    </div>
+                    <div class="alert alert-light border text-center small mb-3"><a href="{% url 'account_login' %}">Entre na sua conta</a> para comentar.</div>
                 {% endif %}
 
                 <div class="d-flex flex-column gap-3" style="max-height: 380px; overflow-y: auto;">
                     {% for com in ocorrencia.comentarios.all %}
                         <div class="p-3 bg-light rounded border">
                             <div class="d-flex justify-content-between align-items-center mb-1">
-                                <a href="{% url 'perfil_usuario' com.autor.username %}" class="fw-bold text-decoration-none small">
-                                    @{{ com.autor.username }}
-                                </a>
+                                <a href="{% url 'perfil_usuario' com.autor.username %}" class="fw-bold text-decoration-none small">@{{ com.autor.username }}</a>
                                 <small class="text-muted" style="font-size: 0.75rem;">{{ com.criado_em|date:"d/m/Y H:i" }}</small>
                             </div>
                             <p class="mb-0 small">{{ com.texto }}</p>
                         </div>
                     {% empty %}
-                        <p class="text-muted small text-center my-3">Nenhum comentário ainda. Seja o primeiro a comentar!</p>
+                        <p class="text-muted small text-center my-3">Nenhum comentário ainda.</p>
                     {% endfor %}
                 </div>
             </div>
@@ -175,75 +116,46 @@
     </div>
 </div>
 
-<!-- Modal Gerador de Arte para Stories do Instagram -->
+<!-- Modal Stories -->
 <div class="modal fade" id="modalStoryInstagram" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header bg-dark text-white">
-                <h5 class="modal-title fw-bold"><i class="bi bi-instagram text-warning me-2"></i>Arte Pronta para Stories</h5>
+                <h5 class="modal-title fw-bold"><i class="bi bi-instagram text-warning me-2"></i>Arte para Stories</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body text-center bg-light">
-                <div class="mb-3 text-start">
-                    <label for="input-marcar-responsavel" class="form-label small fw-bold mb-1">
-                        Marcar responsável na arte (opcional):
-                    </label>
-                    <input type="text" id="input-marcar-responsavel" class="form-control form-control-sm"
-                           placeholder="Ex: @prefeituradevicosadoceara (ou deixe vazio para usar o sticker do Instagram)">
-                    <div class="form-text" style="font-size: 0.75rem;">
-                        Dica: se deixar em branco, o espaço fica livre para você usar a figurinha <b>@MENÇÃO</b> clicável direto no Instagram!
-                    </div>
+                <div class="mb-2 text-start">
+                    <label class="form-label small fw-bold mb-1">Marcar responsável na arte (opcional):</label>
+                    <input type="text" id="input-marcar-responsavel" class="form-control form-control-sm" placeholder="Ex: @prefeitura (ou deixe vazio para sticker do Instagram)">
                 </div>
-
-                <div class="d-flex justify-content-center mb-2">
-                    <canvas id="canvas-story" width="720" height="1280"
-                            style="width: 250px; height: 444px; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.3); background: #26292c;"></canvas>
-                </div>
-                <p id="status-geracao-story" class="small text-muted mb-0">Montando arte...</p>
+                <canvas id="canvas-story" width="720" height="1280" style="width: 240px; height: 426px; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.3); background: #26292c;"></canvas>
+                <p id="status-geracao-story" class="small text-muted mt-2 mb-0">Montando arte...</p>
             </div>
             <div class="modal-footer d-flex flex-column gap-2">
-                <button type="button" id="btn-compartilhar-nativo" class="btn btn-success w-100 fw-bold">
-                    <i class="bi bi-share-fill me-1"></i> Compartilhar no Instagram / Celular
-                </button>
+                <button type="button" id="btn-compartilhar-nativo" class="btn btn-success w-100 fw-bold"><i class="bi bi-share-fill me-1"></i> Compartilhar no Instagram / Celular</button>
                 <div class="d-flex w-100 gap-2">
-                    <button type="button" id="btn-baixar-story" class="btn btn-dark btn-sm flex-grow-1 fw-bold">
-                        <i class="bi bi-download me-1"></i> Baixar Imagem (PNG)
-                    </button>
-                    <button type="button" id="btn-copiar-link-story" class="btn btn-outline-secondary btn-sm">
-                        <i class="bi bi-link-45deg"></i> Copiar Link
-                    </button>
+                    <button type="button" id="btn-baixar-story" class="btn btn-dark btn-sm flex-grow-1 fw-bold"><i class="bi bi-download me-1"></i> Baixar PNG</button>
+                    <button type="button" id="btn-copiar-link-story" class="btn btn-outline-secondary btn-sm"><i class="bi bi-link-45deg"></i> Copiar Link</button>
                 </div>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Modal para alertar usuários cadastrados -->
 {% if user.is_authenticated %}
 <div class="modal fade" id="modalAlertarDetalhe" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
             <form method="post" action="{% url 'enviar_alerta_usuario' ocorrencia.id %}">
                 {% csrf_token %}
-                <div class="modal-header">
-                    <h5 class="modal-title">Alertar usuário para ajudar</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
+                <div class="modal-header"><h5 class="modal-title">Alertar usuário</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
                 <div class="modal-body">
-                    <p class="small text-muted">Selecione um usuário cadastrado para notificar sobre: <strong>{{ ocorrencia.titulo }}</strong></p>
-                    <div class="mb-3">
-                        <label class="form-label fw-bold">Usuário cadastrado:</label>
-                        <select name="destinatario_id" class="form-select" required>
-                            <option value="">-- Escolha um usuário --</option>
-                            {% for u in usuarios %}
-                                <option value="{{ u.id }}">@{{ u.username }} {% if u.first_name %}({{ u.first_name }}){% endif %}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-bold">Mensagem:</label>
-                        <input type="text" name="mensagem" class="form-control" value="Olá! Você pode ajudar a resolver esta ocorrência?" required>
-                    </div>
+                    <select name="destinatario_id" class="form-select mb-3" required>
+                        <option value="">-- Escolha um usuário --</option>
+                        {% for u in usuarios %}<option value="{{ u.id }}">@{{ u.username }}</option>{% endfor %}
+                    </select>
+                    <input type="text" name="mensagem" class="form-control" value="Olá! Você pode ajudar a resolver esta ocorrência?" required>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
@@ -259,173 +171,99 @@
 {% block scripts %}
 <script>
 document.addEventListener("DOMContentLoaded", function() {
-    var lat = parseFloat("{{ ocorrencia.latitude|stringformat:'f' }}");
-    var lng = parseFloat("{{ ocorrencia.longitude|stringformat:'f' }}");
-
-    var ruas = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-        maxNativeZoom: 17, maxZoom: 20, attribution: 'Tiles &copy; Esri'
-    });
-    var satelite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-        maxNativeZoom: 17, maxZoom: 20, attribution: 'Tiles &copy; Esri'
-    });
-
+    var lat = parseFloat("{{ ocorrencia.latitude|stringformat:'f' }}"), lng = parseFloat("{{ ocorrencia.longitude|stringformat:'f' }}");
+    var ruas = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 17, maxZoom: 20 });
+    var sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 17, maxZoom: 20 });
     var map = L.map('mapa-detalhe', { center: [lat, lng], zoom: 16, layers: [ruas] });
-    L.control.layers({ "Mapa de Ruas": ruas, "Visão Satélite": satelite }).addTo(map);
-    setTimeout(function() { map.invalidateSize(); }, 300);
+    L.control.layers({ "Ruas": ruas, "Satélite": sat }).addTo(map);
+    setTimeout(() => map.invalidateSize(), 300);
 
-    var corMarcador = "{% if ocorrencia.status == 'RESOLVIDO' %}green{% else %}red{% endif %}";
-    var markerHtml = `<div style="background-color:${corMarcador}; width:22px; height:22px; border-radius:50%; border:3px solid white; box-shadow: 0 0 6px #000;"></div>`;
-    var customIcon = L.divIcon({ html: markerHtml, className: '' });
+    var cor = "{% if ocorrencia.status == 'RESOLVIDO' %}green{% else %}red{% endif %}";
+    L.marker([lat, lng], {icon: L.divIcon({ html: `<div style="background:${cor};width:22px;height:22px;border-radius:50%;border:3px solid #fff;"></div>`, className: '' })}).addTo(map);
 
-    L.marker([lat, lng], {icon: customIcon})
-        .addTo(map)
-        .bindPopup("<strong>{{ ocorrencia.titulo|escapejs }}</strong><br>{{ ocorrencia.endereco_referencia|escapejs }}")
-        .openPopup();
+    var fotos = [{% for u in ocorrencia.fotos_lista %}"{{ u }}"{% if not forloop.last %},{% endif %}{% endfor %}].map(u => u.includes('/upload/') ? u.replace('/upload/', '/upload/f_auto,q_auto,w_800/') : u);
+    var d = { titulo: "{{ ocorrencia.titulo|escapejs }}", cat: "{{ ocorrencia.get_categoria_display|escapejs }}", urg: "{{ ocorrencia.get_urgencia_display|escapejs }}", st: "{{ ocorrencia.status|escapejs }}", stTxt: "{% if ocorrencia.status == 'RESOLVIDO' %}RESOLVIDO{% else %}NÃO RESOLVIDO{% endif %}", data: "{{ ocorrencia.criado_em|date:'d/m/Y H:i' }}", local: "{{ ocorrencia.endereco_referencia|escapejs }}", desc: "{{ ocorrencia.descricao|escapejs }}", link: window.location.href };
+    var canvas = document.getElementById('canvas-story'), ctx = canvas.getContext('2d'), imgs = [], ok = false;
 
-    // GERADOR DE ARTE PARA STORIES (720 x 1280)
-    var fotosUrls = [
-        {% for foto_url in ocorrencia.fotos_otimizadas_lista %}
-            "{{ foto_url }}"{% if not forloop.last %},{% endif %}
-        {% endfor %}
-    ];
-
-    var dadosOcorrencia = {
-        titulo: "{{ ocorrencia.titulo|escapejs }}",
-        categoria: "{{ ocorrencia.get_categoria_display|escapejs }}",
-        urgencia: "{{ ocorrencia.get_urgencia_display|escapejs }}",
-        status: "{{ ocorrencia.status|escapejs }}",
-        statusTexto: "{% if ocorrencia.status == 'RESOLVIDO' %}RESOLVIDO{% else %}NÃO RESOLVIDO{% endif %}",
-        data: "{{ ocorrencia.criado_em|date:'d/m/Y H:i' }}",
-        local: "{{ ocorrencia.endereco_referencia|escapejs }}",
-        descricao: "{{ ocorrencia.descricao|escapejs }}",
-        linkPagina: window.location.href
+    const load = u => new Promise(r => { var i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => r(i); i.onerror = () => r(null); i.src = u; });
+    const box = (x, y, w, h, r, c) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fillStyle = c; ctx.fill(); };
+    const cover = (img, x, y, w, h) => {
+        if (!img) { ctx.fillStyle = "#3a3f44"; ctx.fillRect(x, y, w, h); return; }
+        var ir = img.width / img.height, br = w / h, sx = 0, sy = 0, sw = img.width, sh = img.height;
+        if (ir > br) { sw = img.height * br; sx = (img.width - sw) / 2; } else { sh = img.width / br; sy = (img.height - sh) / 2; }
+        ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+    };
+    const wrap = (t, mw, ml) => {
+        var ws = t.split(/\s+/), ls = [], c = "";
+        for (var w of ws) { var n = c ? c + " " + w : w; if (ctx.measureText(n).width > mw && c) { ls.push(c); c = w; if (ls.length >= ml) break; } else c = n; }
+        if (c && ls.length < ml) ls.push(c);
+        return ls;
     };
 
-    var canvas = document.getElementById('canvas-story');
-    var ctx = canvas.getContext('2d');
-    var imagensCarregadas = [];
-    var imagensProntas = false;
-
-    function carregarImagem(url) {
-        return new Promise(function(resolve) {
-            var img = new Image();
-            img.crossOrigin = "anonymous";
-            img.onload = function() { resolve(img); };
-            img.onerror = function() { resolve(null); };
-            img.src = url;
-        });
-    }
-
-    function desenharImagemCover(img, x, y, w, h) {
-        if (!img) { ctx.fillStyle = "#3a3f44"; ctx.fillRect(x, y, w, h); return; }
-        var imgRatio = img.width / img.height, boxRatio = w / h, sx, sy, sw, sh;
-        if (imgRatio > boxRatio) {
-            sh = img.height; sw = img.height * boxRatio; sx = (img.width - sw) / 2; sy = 0;
-        } else {
-            sw = img.width; sh = img.width / boxRatio; sx = 0; sy = (img.height - sh) / 2;
-        }
-        ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
-    }
-
-    function retanguloArredondado(x, y, w, h, r, fill) {
-        ctx.beginPath();
-        ctx.moveTo(x + r, y);
-        ctx.lineTo(x + w - r, y);
-        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-        ctx.lineTo(x + w, y + h - r);
-        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-        ctx.lineTo(x + r, y + h);
-        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-        ctx.lineTo(x, y + r);
-        ctx.quadraticCurveTo(x, y, x + r, y);
-        ctx.closePath();
-        ctx.fillStyle = fill;
-        ctx.fill();
-    }
-
-    function quebrarLinhas(texto, maxLargura, maxLinhas) {
-        var palavras = texto.split(/\s+/), linhas = [], linhaAtual = "";
-        for (var i = 0; i < palavras.length; i++) {
-            var teste = linhaAtual ? linhaAtual + " " + palavras[i] : palavras[i];
-            if (ctx.measureText(teste).width > maxLargura && linhaAtual) {
-                linhas.push(linhaAtual);
-                linhaAtual = palavras[i];
-                if (linhas.length >= maxLinhas) break;
-            } else {
-                linhaAtual = teste;
-            }
-        }
-        if (linhaAtual && linhas.length < maxLinhas) linhas.push(linhaAtual);
-        if (linhas.length === maxLinhas && palavras.join(" ").length > linhas.join(" ").length) {
-            linhas[maxLinhas - 1] = linhas[maxLinhas - 1].replace(/.{0,3}\$/, "...");
-        }
-        return linhas;
-    }
-
-    function desenharStory() {
-        var W = 720, H = 1280;
-        var textoResponsavel = (document.getElementById('input-marcar-responsavel').value || "").trim();
-
-        ctx.fillStyle = "#26292c";
-        ctx.fillRect(0, 0, W, H);
-
-        [0, W - 45].forEach(function(fx) {
-            ctx.save(); ctx.beginPath(); ctx.rect(fx, 0, 45, H); ctx.clip();
-            ctx.fillStyle = "#f5c542"; ctx.fillRect(fx, 0, 45, H);
-            ctx.fillStyle = "#141414";
-            for (var y = -60; y < H + 60; y += 48) {
-                ctx.beginPath(); ctx.moveTo(fx, y); ctx.lineTo(fx + 45, y + 24); ctx.lineTo(fx + 45, y + 48); ctx.lineTo(fx, y + 24); ctx.fill();
-            }
+    function draw() {
+        var W = 720, H = 1280, resp = (document.getElementById('input-marcar-responsavel').value || "").trim();
+        ctx.fillStyle = "#26292c"; ctx.fillRect(0, 0, W, H);
+        [0, W - 45].forEach(fx => {
+            ctx.save(); ctx.beginPath(); ctx.rect(fx, 0, 45, H); ctx.clip(); ctx.fillStyle = "#f5c542"; ctx.fillRect(fx, 0, 45, H); ctx.fillStyle = "#141414";
+            for (var y = -60; y < H + 60; y += 48) { ctx.beginPath(); ctx.moveTo(fx, y); ctx.lineTo(fx + 45, y + 24); ctx.lineTo(fx + 45, y + 48); ctx.lineTo(fx, y + 24); ctx.fill(); }
             ctx.restore();
         });
-
         ctx.fillStyle = "#e63946"; ctx.beginPath(); ctx.arc(156, 65, 15, Math.PI, 0); ctx.lineTo(156, 88); ctx.fill();
-        ctx.fillStyle = "#26292c"; ctx.beginPath(); ctx.arc(156, 65, 5, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#ffffff"; ctx.font = "bold 38px sans-serif"; ctx.textAlign = "left";
-        ctx.fillText("Mapa Colaborativo", 185, 81);
+        ctx.fillStyle = "#fff"; ctx.font = "bold 38px sans-serif"; ctx.textAlign = "left"; ctx.fillText("Mapa Colaborativo", 185, 81);
 
         var gx = 73, gy = 123, gw = 574, gh = 433;
-        if (imagensCarregadas.length <= 1) {
-            ctx.fillStyle = "#000000"; ctx.fillRect(gx - 5, gy - 5, gw + 10, gh + 10);
-            desenharImagemCover(imagensCarregadas[0], gx, gy, gw, gh);
-        } else {
-            ctx.fillStyle = "#000000"; ctx.fillRect(gx - 5, gy - 5, 370, gh + 10);
-            desenharImagemCover(imagensCarregadas[0], gx, gy, 360, gh);
+        ctx.fillStyle = "#000";
+        if (imgs.length <= 1) { ctx.fillRect(gx - 5, gy - 5, gw + 10, gh + 10); cover(imgs[0], gx, gy, gw, gh); }
+        else {
+            ctx.fillRect(gx - 5, gy - 5, 370, gh + 10); cover(imgs[0], gx, gy, 360, gh);
             var sx = gx + 377, sw = 197;
-            if (imagensCarregadas.length === 2) {
-                ctx.fillRect(sx - 5, gy - 5, sw + 10, gh + 10);
-                desenharImagemCover(imagensCarregadas[1], sx, gy, sw, gh);
-            } else {
-                var mh = (gh - 16) / 2;
-                ctx.fillRect(sx - 5, gy - 5, sw + 10, mh + 10);
-                desenharImagemCover(imagensCarregadas[1], sx, gy, sw, mh);
-                ctx.fillRect(sx - 5, gy + mh + 11, sw + 10, mh + 10);
-                desenharImagemCover(imagensCarregadas[2], sx, gy + mh + 16, sw, mh);
-            }
+            if (imgs.length === 2) { ctx.fillRect(sx - 5, gy - 5, sw + 10, gh + 10); cover(imgs[1], sx, gy, sw, gh); }
+            else { var mh = (gh - 16) / 2; ctx.fillRect(sx - 5, gy - 5, sw + 10, mh + 10); cover(imgs[1], sx, gy, sw, mh); ctx.fillRect(sx - 5, gy + mh + 11, sw + 10, mh + 10); cover(imgs[2], sx, gy + mh + 16, sw, mh); }
         }
 
-        retanguloArredondado(62, 610, 413, 116, 10, "#0d0e10");
-        ctx.fillStyle = "#ffffff"; ctx.font = "bold 24px sans-serif"; ctx.textAlign = "center";
-        ctx.fillText("Denuncie você também:", 268, 653);
-        ctx.fillStyle = "#e63946"; ctx.font = "bold 22px sans-serif";
-        ctx.fillText("mapa-zeladoria.onrender.com", 268, 695);
+        box(62, 610, 413, 116, 10, "#0d0e10");
+        ctx.fillStyle = "#fff"; ctx.font = "bold 24px sans-serif"; ctx.textAlign = "center"; ctx.fillText("Denuncie você também:", 268, 653);
+        ctx.fillStyle = "#e63946"; ctx.font = "bold 22px sans-serif"; ctx.fillText("mapa-zeladoria.onrender.com", 268, 695);
 
         var cx = 73, cy = 760, cw = 574, ch = 326;
-        retanguloArredondado(cx, cy, cw, ch, 14, "#ffffff");
-        retanguloArredondado(cx + 23, cy + 20, 193, 35, 7, dadosOcorrencia.status === "RESOLVIDO" ? "#198754" : "#dc3545");
-        ctx.fillStyle = "#ffffff"; ctx.font = "bold 17px sans-serif";
-        ctx.fillText(dadosOcorrencia.statusTexto, cx + 120, cy + 43);
+        box(cx, cy, cw, ch, 14, "#fff");
+        box(cx + 23, cy + 20, 193, 35, 7, d.st === "RESOLVIDO" ? "#198754" : "#dc3545");
+        ctx.fillStyle = "#fff"; ctx.font = "bold 17px sans-serif"; ctx.fillText(d.stTxt, cx + 120, cy + 43);
+        box(cx + cw - 210, cy + 20, 187, 35, 7, "#212529");
+        ctx.font = "bold 16px sans-serif"; ctx.fillText("Urgência: " + d.urg, cx + cw - 116, cy + 42);
+        box(cx + 23, cy + 68, 306, 31, 7, "#6c757d");
+        ctx.textAlign = "left"; ctx.font = "bold 15px sans-serif"; ctx.fillText(d.cat.slice(0, 34), cx + 35, cy + 89);
 
-        retanguloArredondado(cx + cw - 210, cy + 20, 187, 35, 7, "#212529");
-        ctx.font = "bold 16px sans-serif";
-        ctx.fillText("Urgência: " + dadosOcorrencia.urgencia, cx + cw - 116, cy + 42);
+        ctx.fillStyle = "#141414"; ctx.font = "bold 28px sans-serif"; ctx.fillText(wrap(d.titulo, cw - 46, 1)[0] || "", cx + 23, cy + 136);
+        ctx.fillStyle = "#6c757d"; ctx.font = "19px sans-serif"; ctx.fillText("📅 " + d.data, cx + 23, cy + 170);
+        ctx.fillStyle = "#dc3545"; ctx.font = "bold 19px sans-serif";
+        var ll = wrap("📍 Local: " + d.local, cw - 46, 2); ctx.fillText(ll[0] || "", cx + 23, cy + 206); if (ll[1]) ctx.fillText(ll[1], cx + 23, cy + 230);
+        ctx.fillStyle = "#343a40"; ctx.font = "19px sans-serif";
+        var dl = wrap(d.desc, cw - 46, 2), yd = ll[1] ? cy + 268 : cy + 250; ctx.fillText(dl[0] || "", cx + 23, yd); if (dl[1]) ctx.fillText(dl[1], cx + 23, yd + 24);
 
-        retanguloArredondado(cx + 23, cy + 68, 306, 31, 7, "#6c757d");
-        ctx.textAlign = "left"; ctx.font = "bold 15px sans-serif";
-        ctx.fillText(dadosOcorrencia.categoria.slice(0, 34), cx + 35, cy + 89);
+        ctx.fillStyle = "#fff"; ctx.font = "24px sans-serif"; ctx.textAlign = "left"; ctx.fillText("Nos siga também:", 62, 1143);
+        box(57, 1161, 286, 63, 15, "#0d0e10");
+        ctx.fillStyle = "#fff"; ctx.font = "bold 21px sans-serif"; ctx.textAlign = "center"; ctx.fillText("@mapa_colaborativo", 200, 1200);
+        ctx.textAlign = "left"; ctx.font = "22px sans-serif"; ctx.fillText("Marque alguém para ajudar:", 370, 1143);
+        box(370, 1161, 293, 63, 15, "#6c757d");
+        if (resp) { ctx.fillStyle = "#fff"; ctx.font = "bold 20px sans-serif"; ctx.textAlign = "center"; ctx.fillText(resp.startsWith("@") ? resp : "@" + resp, 516, 1200); }
+    }
 
-        ctx.fillStyle = "#141414"; ctx.font = "bold 28px sans-serif";
-        ctx.fillText(quebrarLinhas(dadosOcorrencia.titulo, cw - 46, 1)[0] || "", cx + 23, cy + 136);
-
-        ctx.fillStyle = "#6c757d"; ctx.font = "19px sans-serif";
-        ctx.fillText("📅 " + dadosOcorrencia.data, cx + 23, cy + 170
+    document.getElementById('modalStoryInstagram').addEventListener('shown.bs.modal', async () => {
+        if (!ok) { imgs = await Promise.all(fotos.map(load)); ok = true; }
+        draw(); document.getElementById('status-geracao-story').textContent = "Pronto!";
+    });
+    var tmr; document.getElementById('input-marcar-responsavel').addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(() => { if (ok) draw(); }, 300); });
+    document.getElementById('btn-baixar-story').onclick = () => { var a = document.createElement('a'); a.download = 'story-{{ ocorrencia.id }}.png'; a.href = canvas.toDataURL(); a.click(); };
+    document.getElementById('btn-copiar-link-story').onclick = () => navigator.clipboard.writeText(d.link).then(() => alert("Link copiado!"));
+    document.getElementById('btn-compartilhar-nativo').onclick = () => {
+        if (navigator.clipboard) navigator.clipboard.writeText(d.link).catch(() => {});
+        canvas.toBlob(async b => {
+            var f = new File([b], 'story-mapa-colaborativo.png', { type: 'image/png' });
+            if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: d.titulo, text: d.link }); } catch (e) {} }
+            else { var a = document.createElement('a'); a.download = 'story-{{ ocorrencia.id }}.png'; a.href = canvas.toDataURL(); a.click(); }
+        });
+    };
+});
+</script>
+{% endblock %}
