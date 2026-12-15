@@ -8,6 +8,7 @@ from django.db.models import Q
 from django.http import JsonResponse
 from .models import Ocorrencia, NotificacaoAlerta, Comentario, PerfilUsuario, Seguindo
 from .forms import OcorrenciaForm, OcorrenciaEditForm, PerfilForm, UsuarioUpdateForm
+from django.core.paginator import Paginator
 
 
 def publicar_nas_redes_sociais(ocorrencia, request):
@@ -348,3 +349,29 @@ def sobre(request):
 
 def privacidade(request):
     return render(request, 'ocorrencias/privacidade.html')
+
+
+def home(request):
+    ocorrencias_qs = Ocorrencia.objects.select_related('autor').prefetch_related('co_responsaveis', 'comentarios')
+    usuarios = User.objects.exclude(id=request.user.id) if request.user.is_authenticated else User.objects.all()
+
+    status_filtro = request.GET.get('status')
+    if status_filtro in ['PENDENTE', 'RESOLVIDO']:
+        ocorrencias_qs = ocorrencias_qs.filter(status=status_filtro)
+
+    # Paginação do feed (9 ocorrências por página)
+    paginator = Paginator(ocorrencias_qs, 9)
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+
+    alertas_nao_lidos = []
+    if request.user.is_authenticated:
+        alertas_nao_lidos = NotificacaoAlerta.objects.filter(destinatario=request.user, lida=False)
+
+    context = {
+        'ocorrencias': page_obj,          # Feed paginado (9 por página)
+        'ocorrencias_mapa': ocorrencias_qs,  # Todos os pontos filtrados para o mapa
+        'usuarios': usuarios,
+        'alertas_nao_lidos': alertas_nao_lidos,
+    }
+    return render(request, 'ocorrencias/home.html', context)
