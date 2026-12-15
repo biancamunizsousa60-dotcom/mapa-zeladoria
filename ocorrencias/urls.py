@@ -11,4 +11,5 @@ urlpatterns = [
     path('alertar/<int:pk>/', views.enviar_alerta_usuario, name='enviar_alerta_usuario'),
     path('seguir/<str:username>/', views.toggle_seguir_usuario, name='toggle_seguir_usuario'),
     path('perfil/<str:username>/', views.perfil_usuario, name='perfil_usuario'),
+    path('api/buscar-enderecos/', views.buscar_enderecos, name='buscar_enderecos'),
 ]

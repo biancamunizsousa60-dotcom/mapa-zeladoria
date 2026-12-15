@@ -5,6 +5,7 @@ from django.contrib.auth.models import User
 from django.contrib import messages
 from django.conf import settings
 from django.db.models import Q
+from django.http import JsonResponse
 from .models import Ocorrencia, NotificacaoAlerta, Comentario, PerfilUsuario, Seguindo
 from .forms import OcorrenciaForm, OcorrenciaEditForm, PerfilForm, UsuarioUpdateForm
 
@@ -304,3 +305,39 @@ def perfil_usuario(request, username):
         'notificacoes_recebidas': notificacoes_recebidas,
         'faixa_estrelas': range(1, 6),
     })
+
+
+def buscar_enderecos(request):
+    termo = request.GET.get('q', '').strip()
+    if len(termo) < 3:
+        return JsonResponse([], safe=False)
+
+    consulta = termo if 'viçosa' in termo.lower() else f"{termo}, Viçosa do Ceará, CE"
+
+    url = "https://nominatim.openstreetmap.org/search"
+    params = {
+        'format': 'json',
+        'q': consulta,
+        'countrycodes': 'br',
+        'limit': 5,
+        'addressdetails': 1,
+    }
+    headers = {
+        'User-Agent': 'MapaZeladoria/1.0 (contato@mapazeladoria.org)'
+    }
+
+    try:
+        resposta = requests.get(url, params=params, headers=headers, timeout=5)
+        resposta.raise_for_status()
+        dados = resposta.json()
+        resultados = [
+            {
+                'display_name': item.get('display_name'),
+                'lat': item.get('lat'),
+                'lon': item.get('lon'),
+            }
+            for item in dados
+        ]
+        return JsonResponse(resultados, safe=False)
+    except requests.RequestException:
+        return JsonResponse([], safe=False)

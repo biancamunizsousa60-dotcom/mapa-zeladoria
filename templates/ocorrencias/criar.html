@@ -43,9 +43,12 @@
                         </div>
                     </div>
 
-                    <div class="mb-3">
-                        <label class="form-label fw-bold">Localização / Ponto de Referência</label>
+                    <div class="mb-3 position-relative">
+                        <label for="id_endereco_referencia" class="form-label fw-bold">Localização / Ponto de Referência</label>
                         {{ form.endereco_referencia }}
+                        <div id="sugestoes-endereco" class="list-group position-absolute w-100 shadow"
+                             style="z-index: 1050; display: none; max-height: 240px; overflow-y: auto;"></div>
+                        <div class="form-text small">Digite o nome da rua, bairro ou ponto de referência para ver sugestões e posicionar o pino no mapa.</div>
                     </div>
 
                     <div class="mb-3">
@@ -131,14 +134,84 @@
                 navigator.geolocation.getCurrentPosition(function(pos) {
                     var lat = pos.coords.latitude;
                     var lng = pos.coords.longitude;
-                    map.setView([lat, lng], 16);
+                    map.setView([lat, lng], 17);
                     marker.setLatLng([lat, lng]);
                     atualizarCoords(lat, lng);
                 }, function() {
                     alert('Não foi possível obter sua localização. Verifique a permissão de GPS no navegador.');
+                }, {
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    maximumAge: 0
                 });
             }
         });
+
+        // --- SUGESTÕES DE ENDEREÇO (AUTOCOMPLETE VIA DJANGO PYTHON) ---
+        var inputEndereco = document.getElementById('id_endereco_referencia');
+        var listaSugestoes = document.getElementById('sugestoes-endereco');
+        var timeoutBusca = null;
+
+        if (inputEndereco && listaSugestoes) {
+            inputEndereco.setAttribute('autocomplete', 'off');
+
+            inputEndereco.addEventListener('input', function() {
+                clearTimeout(timeoutBusca);
+                var termo = this.value.trim();
+
+                if (termo.length < 3) {
+                    listaSugestoes.style.display = 'none';
+                    listaSugestoes.innerHTML = '';
+                    return;
+                }
+
+                timeoutBusca = setTimeout(async function() {
+                    try {
+                        var url = "{% url 'buscar_enderecos' %}?q=" + encodeURIComponent(termo);
+                        var resposta = await fetch(url);
+                        var resultados = await resposta.json();
+
+                        listaSugestoes.innerHTML = '';
+
+                        if (!resultados || resultados.length === 0) {
+                            listaSugestoes.style.display = 'none';
+                            return;
+                        }
+
+                        resultados.forEach(function(item) {
+                            var botao = document.createElement('button');
+                            botao.type = 'button';
+                            botao.className = 'list-group-item list-group-item-action text-start small py-2';
+                            botao.innerHTML = '<i class="bi bi-geo-alt-fill text-danger me-1"></i> ' + item.display_name;
+
+                            botao.addEventListener('click', function() {
+                                var lat = parseFloat(item.lat);
+                                var lng = parseFloat(item.lon);
+
+                                inputEndereco.value = item.display_name;
+                                listaSugestoes.style.display = 'none';
+
+                                map.setView([lat, lng], 17);
+                                marker.setLatLng([lat, lng]);
+                                atualizarCoords(lat, lng);
+                            });
+
+                            listaSugestoes.appendChild(botao);
+                        });
+
+                        listaSugestoes.style.display = 'block';
+                    } catch (erro) {
+                        console.error('Erro ao buscar sugestões de endereço:', erro);
+                    }
+                }, 450);
+            });
+
+            document.addEventListener('click', function(e) {
+                if (!inputEndereco.contains(e.target) && !listaSugestoes.contains(e.target)) {
+                    listaSugestoes.style.display = 'none';
+                }
+            });
+        }
     });
 </script>
 {% endblock %}
