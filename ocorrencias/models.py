@@ -88,7 +88,7 @@ class Ocorrencia(models.Model):
         blank=True,
         related_name='ocorrencias_compartilhadas',
         help_text="Usuários que também se comprometeram a ajudar neste alerta."
-    
+    )
     solicitacoes_corresponsabilidade = models.ManyToManyField(
         User,
         related_name='solicitacoes_ocorrencias',
@@ -115,14 +115,6 @@ class Ocorrencia(models.Model):
     ultima_cobranca_mensal = models.DateTimeField(default=timezone.now)
     publicado_redes = models.BooleanField(default=False)
 
-    def fotos_otimizadas_lista(self):
-        otimizadas = []
-        for url in self.fotos_lista():
-            if '/upload/' in url:
-                url = url.replace('/upload/', '/upload/f_auto,q_auto,w_900/')
-            otimizadas.append(url)
-        return otimizadas
-
     class Meta:
         ordering = ['-criado_em']
 
@@ -135,6 +127,14 @@ class Ocorrencia(models.Model):
         if self.foto3:
             lista.append(self.foto3.url)
         return lista
+
+    def fotos_otimizadas_lista(self):
+        otimizadas = []
+        for url in self.fotos_lista():
+            if '/upload/' in url:
+                url = url.replace('/upload/', '/upload/f_auto,q_auto,w_800/')
+            otimizadas.append(url)
+        return otimizadas
 
     def __str__(self):
         return f"{self.titulo} ({self.get_status_display()})"
@@ -154,7 +154,6 @@ class Comentario(models.Model):
 
 
 class NotificacaoAlerta(models.Model):
-    # Ocorrência agora é opcional (null=True) para permitir notificações de novo seguidor
     ocorrencia = models.ForeignKey(Ocorrencia, on_delete=models.CASCADE, related_name='alertas', null=True, blank=True)
     remetente = models.ForeignKey(User, on_delete=models.CASCADE, related_name='alertas_enviados')
     destinatario = models.ForeignKey(User, on_delete=models.CASCADE, related_name='alertas_recebidos')
