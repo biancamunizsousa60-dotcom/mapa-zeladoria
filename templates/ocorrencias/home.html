@@ -5,13 +5,24 @@
 {% if alertas_nao_lidos %}
 <div class="alert alert-warning border-warning shadow-sm mb-4">
     <h6 class="fw-bold"><i class="bi bi-bell-fill"></i> Você tem {{ alertas_nao_lidos.count }} notificação(ões) recente(s):</h6>
-    <ul class="mb-0 small">
+    <ul class="mb-0 small d-flex flex-column gap-2 mt-2">
         {% for alerta in alertas_nao_lidos %}
             <li>
                 <a href="{% url 'perfil_usuario' alerta.remetente.username %}" class="fw-bold text-decoration-none">@{{ alerta.remetente.username }}</a>: 
                 "{{ alerta.mensagem }}"
                 {% if alerta.ocorrencia %}
                     — <a href="{% url 'detalhe_ocorrencia' alerta.ocorrencia.id %}" class="fw-bold">{{ alerta.ocorrencia.titulo }}</a>
+                {% endif %}
+
+                {% if alerta.ocorrencia and user == alerta.ocorrencia.autor and alerta.remetente in alerta.ocorrencia.solicitacoes_corresponsabilidade.all %}
+                    <span class="d-inline-flex gap-1 ms-2">
+                        <a href="{% url 'aprovar_corresponsabilidade' alerta.ocorrencia.id alerta.remetente.id %}" class="btn btn-success btn-sm py-0 px-2 fw-bold">
+                            <i class="bi bi-check-lg"></i> Aceitar
+                        </a>
+                        <a href="{% url 'recusar_corresponsabilidade' alerta.ocorrencia.id alerta.remetente.id %}" class="btn btn-outline-danger btn-sm py-0 px-2">
+                            <i class="bi bi-x-lg"></i> Recusar
+                        </a>
+                    </span>
                 {% endif %}
             </li>
         {% endfor %}
@@ -125,6 +136,8 @@
                             <i class="bi bi-hand-thumbs-up"></i> 
                             {% if user in item.co_responsaveis.all %}
                                 Deixar de ser responsável
+                            {% elif user in item.solicitacoes_corresponsabilidade.all %}
+                                Aguardando aprovação (Cancelar)
                             {% else %}
                                 Também quero ajudar / Ser responsável
                             {% endif %}
