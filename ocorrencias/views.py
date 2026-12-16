@@ -6,9 +6,9 @@ from django.contrib import messages
 from django.conf import settings
 from django.db.models import Q
 from django.http import JsonResponse
+from django.core.paginator import Paginator
 from .models import Ocorrencia, NotificacaoAlerta, Comentario, PerfilUsuario, Seguindo
 from .forms import OcorrenciaForm, OcorrenciaEditForm, PerfilForm, UsuarioUpdateForm
-from django.core.paginator import Paginator
 
 
 def publicar_nas_redes_sociais(ocorrencia, request):
@@ -64,19 +64,25 @@ def publicar_nas_redes_sociais(ocorrencia, request):
 
 
 def home(request):
-    ocorrencias = Ocorrencia.objects.all()
+    ocorrencias_qs = Ocorrencia.objects.select_related('autor').prefetch_related('co_responsaveis', 'comentarios')
     usuarios = User.objects.exclude(id=request.user.id) if request.user.is_authenticated else User.objects.all()
 
     status_filtro = request.GET.get('status')
     if status_filtro in ['PENDENTE', 'RESOLVIDO']:
-        ocorrencias = ocorrencias.filter(status=status_filtro)
+        ocorrencias_qs = ocorrencias_qs.filter(status=status_filtro)
+
+    # Paginação do feed (9 ocorrências por página)
+    paginator = Paginator(ocorrencias_qs, 9)
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
 
     alertas_nao_lidos = []
     if request.user.is_authenticated:
         alertas_nao_lidos = NotificacaoAlerta.objects.filter(destinatario=request.user, lida=False)
 
     context = {
-        'ocorrencias': ocorrencias,
+        'ocorrencias': page_obj,             # Feed paginado (9 por página)
+        'ocorrencias_mapa': ocorrencias_qs,  # Todos os pontos filtrados para o mapa
         'usuarios': usuarios,
         'alertas_nao_lidos': alertas_nao_lidos,
     }
@@ -193,17 +199,70 @@ def editar_ocorrencia(request, pk):
 @login_required
 def assumir_corresponsabilidade(request, pk):
     ocorrencia = get_object_or_404(Ocorrencia, pk=pk)
+
     if request.user == ocorrencia.autor:
         messages.info(request, 'Você já é o autor principal desta publicação.')
     elif request.user in ocorrencia.co_responsaveis.all():
         ocorrencia.co_responsaveis.remove(request.user)
         messages.info(request, 'Você deixou de ser co-responsável por este alerta.')
+    elif request.user in ocorrencia.solicitacoes_corresponsabilidade.all():
+        ocorrencia.solicitacoes_corresponsabilidade.remove(request.user)
+        messages.info(request, 'Solicitação de co-responsabilidade cancelada.')
     else:
-        ocorrencia.co_responsaveis.add(request.user)
-        messages.success(request, 'Você agora é co-responsável por ajudar a resolver este alerta!')
+        ocorrencia.solicitacoes_corresponsabilidade.add(request.user)
+        NotificacaoAlerta.objects.create(
+            ocorrencia=ocorrencia,
+            remetente=request.user,
+            destinatario=ocorrencia.autor,
+            mensagem=f"@{request.user.username} pediu para ajudar e ser co-responsável nesta ocorrência."
+        )
+        messages.success(request, 'Solicitação enviada! Aguarde o autor da publicação aprovar seu pedido.')
 
     next_url = request.META.get('HTTP_REFERER')
     return redirect(next_url or 'home')
+
+
+@login_required
+def aprovar_corresponsabilidade(request, pk, user_id):
+    ocorrencia = get_object_or_404(Ocorrencia, pk=pk)
+    if request.user != ocorrencia.autor:
+        messages.error(request, 'Apenas o autor da publicação pode aprovar solicitações.')
+        return redirect('detalhe_ocorrencia', pk=pk)
+
+    candidato = get_object_or_404(User, id=user_id)
+    if candidato in ocorrencia.solicitacoes_corresponsabilidade.all():
+        ocorrencia.solicitacoes_corresponsabilidade.remove(candidato)
+        ocorrencia.co_responsaveis.add(candidato)
+        NotificacaoAlerta.objects.create(
+            ocorrencia=ocorrencia,
+            remetente=request.user,
+            destinatario=candidato,
+            mensagem=f"@{request.user.username} aceitou seu pedido! Agora você é co-responsável e pode editar esta ocorrência."
+        )
+        messages.success(request, f'@{candidato.username} agora é co-responsável pela ocorrência!')
+
+    return redirect('detalhe_ocorrencia', pk=pk)
+
+
+@login_required
+def recusar_corresponsabilidade(request, pk, user_id):
+    ocorrencia = get_object_or_404(Ocorrencia, pk=pk)
+    if request.user != ocorrencia.autor:
+        messages.error(request, 'Apenas o autor da publicação pode recusar solicitações.')
+        return redirect('detalhe_ocorrencia', pk=pk)
+
+    candidato = get_object_or_404(User, id=user_id)
+    if candidato in ocorrencia.solicitacoes_corresponsabilidade.all():
+        ocorrencia.solicitacoes_corresponsabilidade.remove(candidato)
+        NotificacaoAlerta.objects.create(
+            ocorrencia=ocorrencia,
+            remetente=request.user,
+            destinatario=candidato,
+            mensagem=f"@{request.user.username} não aceitou a solicitação de co-responsabilidade nesta ocorrência."
+        )
+        messages.info(request, f'Solicitação de @{candidato.username} recusada.')
+
+    return redirect('detalhe_ocorrencia', pk=pk)
 
 
 @login_required
@@ -343,35 +402,10 @@ def buscar_enderecos(request):
     except requests.RequestException:
         return JsonResponse([], safe=False)
 
+
 def sobre(request):
     return render(request, 'ocorrencias/sobre.html')
 
 
 def privacidade(request):
     return render(request, 'ocorrencias/privacidade.html')
-
-
-def home(request):
-    ocorrencias_qs = Ocorrencia.objects.select_related('autor').prefetch_related('co_responsaveis', 'comentarios')
-    usuarios = User.objects.exclude(id=request.user.id) if request.user.is_authenticated else User.objects.all()
-
-    status_filtro = request.GET.get('status')
-    if status_filtro in ['PENDENTE', 'RESOLVIDO']:
-        ocorrencias_qs = ocorrencias_qs.filter(status=status_filtro)
-
-    # Paginação do feed (9 ocorrências por página)
-    paginator = Paginator(ocorrencias_qs, 9)
-    page_number = request.GET.get('page')
-    page_obj = paginator.get_page(page_number)
-
-    alertas_nao_lidos = []
-    if request.user.is_authenticated:
-        alertas_nao_lidos = NotificacaoAlerta.objects.filter(destinatario=request.user, lida=False)
-
-    context = {
-        'ocorrencias': page_obj,          # Feed paginado (9 por página)
-        'ocorrencias_mapa': ocorrencias_qs,  # Todos os pontos filtrados para o mapa
-        'usuarios': usuarios,
-        'alertas_nao_lidos': alertas_nao_lidos,
-    }
-    return render(request, 'ocorrencias/home.html', context)

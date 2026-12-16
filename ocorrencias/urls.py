@@ -14,4 +14,6 @@ urlpatterns = [
     path('api/buscar-enderecos/', views.buscar_enderecos, name='buscar_enderecos'),
     path('sobre/', views.sobre, name='sobre'),
     path('privacidade/', views.privacidade, name='privacidade'),
+    path('ocorrencia/<int:pk>/aprovar-responsavel/<int:user_id>/', views.aprovar_corresponsabilidade, name='aprovar_corresponsabilidade'),
+    path('ocorrencia/<int:pk>/recusar-responsavel/<int:user_id>/', views.recusar_corresponsabilidade, name='recusar_corresponsabilidade'),
 ]

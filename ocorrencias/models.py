@@ -88,6 +88,11 @@ class Ocorrencia(models.Model):
         blank=True,
         related_name='ocorrencias_compartilhadas',
         help_text="Usuários que também se comprometeram a ajudar neste alerta."
+    
+    solicitacoes_corresponsabilidade = models.ManyToManyField(
+        User,
+        related_name='solicitacoes_ocorrencias',
+        blank=True
     )
 
     titulo = models.CharField(max_length=150)

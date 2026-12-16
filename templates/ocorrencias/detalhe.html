@@ -64,8 +64,15 @@
                     </button>
                     {% if user.is_authenticated %}
                         <a href="{% url 'assumir_corresponsabilidade' ocorrencia.id %}" class="btn btn-outline-primary btn-sm">
-                            <i class="bi bi-hand-thumbs-up"></i> {% if user in ocorrencia.co_responsaveis.all %}Deixar de ser responsável{% else %}Também quero ajudar{% endif %}
-                        </a>
+    <i class="bi bi-hand-thumbs-up"></i>
+    {% if user in ocorrencia.co_responsaveis.all %}
+        Deixar de ser responsável
+    {% elif user in ocorrencia.solicitacoes_corresponsabilidade.all %}
+        Aguardando aprovação (Cancelar)
+    {% else %}
+        Também quero ajudar / Ser responsável
+    {% endif %}
+</a>
                         <button type="button" class="btn btn-warning btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalAlertarDetalhe"><i class="bi bi-megaphone-fill"></i> Alertar usuário</button>
                         {% if user == ocorrencia.autor or user in ocorrencia.co_responsaveis.all %}
                             <a href="{% url 'editar_ocorrencia' ocorrencia.id %}" class="btn btn-dark btn-sm fw-bold"><i class="bi bi-pencil-square"></i> Editar</a>
